@@ -27,12 +27,12 @@ type CardFilter = 'ALL' | 'HAS_CARD' | 'NO_CARD';
 
 const MODE_TEMPLATES: Record<BroadcastMode, { label: string; body: string }> = {
   offer: {
-    label: 'Boutique Offer',
-    body: 'Namaste {name}! Festive Offer at PARI COLLECTION: Flat boutique savings on new Silk Sarees, Kurtis & Lehengas this week. Visit our store & show your club pass!',
+    label: 'Store Offer',
+    body: 'Namaste {name}! Festive Offer at PARI COLLECTION: Flat store savings on new Silk Sarees, Kurtis & Lehengas this week. Visit our store & show your club pass!',
   },
   scratch: {
     label: 'Scratch Card',
-    body: 'Namaste {name}! Your PARI COLLECTION Lucky Shopping Scratch Card ({coupon}) is ready. Tap to scratch & reveal your surprise boutique gift before {expiry}: {scratchLink}',
+    body: 'Namaste {name}! Your PARI COLLECTION Lucky Shopping Scratch Card ({coupon}) is ready. Tap to scratch & reveal your surprise store gift before {expiry}: {scratchLink}',
   },
   coupon: {
     label: 'Coupon Gift',
@@ -159,7 +159,7 @@ export function WhatsAppStudio({
     let text = messageDraft
       .replace(/\{name\}/g, customer.name)
       .replace(/\{coupon\}/g, openCoupon ? openCoupon.code : 'CLUB-OFFER')
-      .replace(/\{reward\}/g, openCoupon ? openCoupon.shortLabel : 'Festive Boutique Offer')
+      .replace(/\{reward\}/g, openCoupon ? openCoupon.shortLabel : 'Festive Store Offer')
       .replace(/\{minSpend\}/g, openCoupon ? String(openCoupon.minSpend) : '499')
       .replace(/\{expiry\}/g, openCoupon ? openCoupon.expiryDate : bulkExpiry)
       .replace(/\{scratchLink\}/g, scratchLink);
@@ -257,7 +257,7 @@ export function WhatsAppStudio({
         `91${c.phone}`,
         c.segment,
         cp?.code || '',
-        cp?.shortLabel || 'Boutique Offer',
+        cp?.shortLabel || 'Store Offer',
         cp?.minSpend || '',
         cp?.expiryDate || bulkExpiry,
         link,
@@ -438,7 +438,7 @@ export function WhatsAppStudio({
                 onChange={(e) => setIncludeStoreFooter(e.target.checked)}
                 className="w-4 h-4 accent-[#C2185B]"
               />
-              <span>Append boutique name, store address &amp; Offline Store Only footer</span>
+              <span>Append store name, store address &amp; Offline Store Only footer</span>
             </label>
           </div>
         </div>
@@ -493,7 +493,7 @@ export function WhatsAppStudio({
                   </p>
                 ) : (
                   <p className="text-xs text-[#7A626D]">
-                    No active card assigned yet — use step 02 above to assign one or send a general boutique offer.
+                    No active card assigned yet — use step 02 above to assign one or send a general store offer.
                   </p>
                 );
               })()}

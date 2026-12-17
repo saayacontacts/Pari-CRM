@@ -176,7 +176,7 @@ async function requireCustomer(
 
     if (profile.isBlocked) {
       res.status(403).json({
-        error: 'Your account has been deactivated by store administration. Contact boutique support.',
+        error: 'Your account has been deactivated by store administration. Contact store support.',
       });
       return;
     }

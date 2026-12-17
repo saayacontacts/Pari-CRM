@@ -1,4 +1,5 @@
 import QRCode from 'qrcode';
+import { PARI_LOGO_SRC } from '../components/BrandLogo.tsx';
 import type { ScratchCard } from '../types.ts';
 
 export function buildScratchVerifyUrl(qrToken: string): string {
@@ -50,7 +51,7 @@ export async function downloadScratchCardQrPng(card: ScratchCard, shopName = 'Pa
   // Boutique Logo Emblem (if loaded)
   try {
     const logoImg = new Image();
-    logoImg.src = '/assets/aistudio/WhatsApp_Image_2026-12-17_at_11.22.11_PM_0c0d0372.jpeg';
+    logoImg.src = PARI_LOGO_SRC;
     await new Promise<void>((resolve) => {
       logoImg.onload = () => resolve();
       logoImg.onerror = () => resolve();
@@ -67,7 +68,7 @@ export async function downloadScratchCardQrPng(card: ScratchCard, shopName = 'Pa
       ctx.strokeStyle = '#D4AF37';
       ctx.stroke();
       ctx.clip();
-      ctx.drawImage(logoImg, sw * 0.08, sh * 0.08, sw * 0.84, sh * 0.84, canvas.width / 2 - 26, 48, 52, 52);
+      ctx.drawImage(logoImg, 0, 0, sw, sh, canvas.width / 2 - 26, 48, 52, 52);
       ctx.restore();
     }
   } catch {

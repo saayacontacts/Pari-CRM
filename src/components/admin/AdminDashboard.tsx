@@ -485,7 +485,7 @@ export function AdminDashboard({ actor, role, onLogout, onOpenScratchCard, onOpe
     e.preventDefault();
     try {
       const res = await api.issueCoupon({
-        customerName: issueName || 'Boutique Guest',
+        customerName: issueName || 'Store Guest',
         customerPhone: issuePhone || undefined,
         rewardId: issueReward,
         expiryDate: issueExpiry,
@@ -594,7 +594,7 @@ export function AdminDashboard({ actor, role, onLogout, onOpenScratchCard, onOpe
         customerName: purName || undefined,
         invoiceNumber: purInvoice.trim() || undefined,
         amount: Number(purAmount),
-        itemsSummary: purItems || 'Boutique Purchase',
+        itemsSummary: purItems || 'Store Purchase',
         couponCode: purCoupon.trim() || undefined,
         rewardsEarned: purRewards.trim() || undefined,
         staffName: purStaff || actor,
@@ -753,7 +753,7 @@ export function AdminDashboard({ actor, role, onLogout, onOpenScratchCard, onOpe
                 {activeShopName} · Signed in as {actor} ({isCashier ? 'Cashier Counter' : 'Admin'})
               </p>
               <h1 className="font-display text-2xl md:text-3xl font-bold text-[#1F1419]">
-                {isCashier ? 'Store Counter Verification Desk' : 'Boutique CRM & Scratch Campaign Desk'}
+                {isCashier ? 'Store Counter Verification Desk' : 'Store CRM & Scratch Campaign Desk'}
               </h1>
             </div>
           </div>
@@ -1247,7 +1247,7 @@ export function AdminDashboard({ actor, role, onLogout, onOpenScratchCard, onOpe
               <div className="bg-white border border-[#1F1419]/10 rounded-2xl p-6">
                 <h2 className="text-lg font-bold text-[#1F1419] mb-1">02. Issue Pre-Assigned Card</h2>
                 <p className="text-sm text-[#5C4650] mb-4">
-                  Pre-assign a boutique reward before sending the scratch card link via WhatsApp.
+                  Pre-assign a store reward before sending the scratch card link via WhatsApp.
                 </p>
 
                 <form onSubmit={handleIssueCoupon} className="space-y-3">
@@ -1977,7 +1977,7 @@ export function AdminDashboard({ actor, role, onLogout, onOpenScratchCard, onOpe
             </div>
 
             <div className="lg:col-span-7 bg-white border border-[#1F1419]/10 rounded-2xl p-6 space-y-3">
-              <h2 className="text-lg font-bold text-[#1F1419] mb-2">Boutique Campaigns</h2>
+              <h2 className="text-lg font-bold text-[#1F1419] mb-2">Store Campaigns</h2>
               {data.campaigns.map((cmp) => (
                 <div
                   key={cmp.id}
@@ -2028,7 +2028,7 @@ export function AdminDashboard({ actor, role, onLogout, onOpenScratchCard, onOpe
               <h2 className="text-lg font-bold text-[#1F1419]">Store Settings &amp; Google Sheets</h2>
               <form onSubmit={handleSaveSettings} className="space-y-3.5">
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Boutique Name</label>
+                  <label className="block text-xs font-semibold mb-1">Store Name</label>
                   <input
                     type="text"
                     value={shopName}
@@ -2075,7 +2075,7 @@ export function AdminDashboard({ actor, role, onLogout, onOpenScratchCard, onOpe
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Offline Boutique Address</label>
+                  <label className="block text-xs font-semibold mb-1">Offline Store Address</label>
                   <input
                     type="text"
                     value={storeAddress}
@@ -2106,9 +2106,9 @@ export function AdminDashboard({ actor, role, onLogout, onOpenScratchCard, onOpe
                         onChange={(e) => setFooterStyle(e.target.value as FooterStyle)}
                         className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-[#1F1419]/20 text-xs bg-white"
                       >
-                        <option value="wine">Deep Wine Boutique</option>
-                        <option value="charcoal">Obsidian Charcoal</option>
-                        <option value="plum">Royal Velvet Plum</option>
+                        <option value="wine">Store Blush &amp; Rose (Website Theme)</option>
+                        <option value="plum">Royal Magenta Wine</option>
+                        <option value="charcoal">Deep Charcoal</option>
                       </select>
                     </div>
                     <div>
@@ -2187,7 +2187,7 @@ export function AdminDashboard({ actor, role, onLogout, onOpenScratchCard, onOpe
                   type="submit"
                   className="w-full min-h-[44px] px-4 py-2.5 rounded-lg bg-[#C2185B] text-white text-sm font-semibold hover:bg-[#A01149] cursor-pointer"
                 >
-                  Save Boutique Settings
+                  Save Store Settings
                 </button>
               </form>
 
@@ -2258,7 +2258,7 @@ export function AdminDashboard({ actor, role, onLogout, onOpenScratchCard, onOpe
                   WhatsApp Newsletter Subscribers ({(data.newsletterSubscribers || []).filter((s) => !s.unsubscribed).length})
                 </h2>
                 <p className="text-xs text-[#5C4650] mb-4">
-                  Opted-in promotional WhatsApp contacts captured from the global boutique footer.
+                  Opted-in promotional WhatsApp contacts captured from the global store footer.
                 </p>
                 {(data.newsletterSubscribers || []).length === 0 ? (
                   <p className="text-xs text-[#7A626D]">No newsletter subscribers yet.</p>

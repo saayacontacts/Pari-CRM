@@ -361,7 +361,7 @@ export default function App() {
         />
       )}
 
-      {/* Mobile Thumb-Zone Bottom Navigation on Boutique/Public Routes */}
+      {/* Mobile Thumb-Zone Bottom Navigation on Store/Public Routes */}
       {!insideAuthenticatedPortal && (
         <nav
           className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-[56px] bg-white/95 backdrop-blur-md border-t border-[#1F1419]/10 grid grid-cols-5"
@@ -375,7 +375,7 @@ export default function App() {
             }`}
           >
             <Home className="w-4 h-4" />
-            <span>Boutique</span>
+            <span>Store</span>
           </button>
           <button
             type="button"

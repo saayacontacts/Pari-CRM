@@ -9,7 +9,7 @@ interface QrCounterStudioProps {
 }
 
 export function QrCounterStudio({ settings }: QrCounterStudioProps) {
-  const [posterHeadline, setPosterHeadline] = useState('Scan & Win a Boutique Gift!');
+  const [posterHeadline, setPosterHeadline] = useState('Scan & Win a Store Gift!');
   const [posterSubline, setPosterSubline] = useState(
     'Join the Pari Collection Prime Membership and unlock an instant Lucky Shopping Scratch Card.'
   );
@@ -124,7 +124,7 @@ export function QrCounterStudio({ settings }: QrCounterStudioProps) {
           </div>
 
           <div className="bg-[#FFF9E6] border border-[#F0D78C] rounded-xl p-3.5 text-xs font-semibold text-[#634400] mb-4">
-            Win ₹50 OFF · ₹100 OFF · ₹150 OFF · Special Boutique Gifts
+            Win ₹50 OFF · ₹100 OFF · ₹150 OFF · Special Store Gifts
           </div>
 
           <p className="text-xs text-[#7A626D]">{settings.storeAddress}</p>

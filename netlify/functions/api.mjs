@@ -40,7 +40,7 @@ const REWARD_TIERS = [
     discountType: 'flat',
     discountValue: 150,
     weight: 10,
-    note: 'Boutique savings on designer lehengas and occasion wear',
+    note: 'Store savings on designer lehengas and occasion wear',
     noteHi: 'डिज़ाइनर लहंगे और ऑकेज़न वियर पर विशेष बचत',
   },
   {
@@ -54,7 +54,7 @@ const REWARD_TIERS = [
     discountType: 'percent',
     discountValue: 5,
     weight: 12,
-    note: 'Flat 5% boutique discount up to ₹200 on ethnic & festive wear',
+    note: 'Flat 5% store discount up to ₹200 on ethnic & festive wear',
     noteHi: 'एथनिक और फेस्टिव वियर पर ₹200 तक 5% की छूट',
   },
   {
@@ -96,7 +96,7 @@ const REWARD_TIERS = [
     discountType: 'next_discount',
     discountValue: 100,
     weight: 8,
-    note: 'Enjoy ₹100 OFF on your next boutique visit above ₹799',
+    note: 'Enjoy ₹100 OFF on your next store visit above ₹799',
     noteHi: '₹799 से अधिक की अगली विज़िट पर ₹100 की छूट पाएं',
   },
 ];
@@ -355,7 +355,7 @@ function mapCoupon(r) {
     status: r.status || computedStatus,
     terms:
       r.terms ||
-      `Valid at Pari Collection offline boutique on minimum purchase of ₹${r.min_spend}. Single-use per bill.`,
+      `Valid at Pari Collection offline store on minimum purchase of ₹${r.min_spend}. Single-use per bill.`,
     scratched: Boolean(r.scratched),
     scratchedAt: r.scratched_at,
     redeemed: Boolean(r.redeemed),
@@ -450,7 +450,7 @@ function mapCampaign(r) {
     discountValue: Number(r.discount_value ?? tier.discountValue ?? 100),
     minimumPurchase: Number(r.minimum_purchase ?? tier.minSpend),
     maximumDiscount: Number(r.maximum_discount ?? tier.maxDiscount ?? 150),
-    terms: r.terms || `Valid at Pari Collection offline boutique on orders above ₹${tier.minSpend}.`,
+    terms: r.terms || `Valid at Pari Collection offline store on orders above ₹${tier.minSpend}.`,
     startDate: r.start_date || todayISO(0),
     expiryDate: r.expiry_date || todayISO(Number(r.expiry_days || 14)),
     expiryDays: Number(r.expiry_days),
@@ -622,7 +622,7 @@ async function resolveCustomerFromBearer(authHeader) {
   }
 
   if (profileRow.is_blocked || custRow?.is_blocked) {
-    throw new Error('Your account has been deactivated by store administration. Contact boutique support.');
+    throw new Error('Your account has been deactivated by store administration. Contact store support.');
   }
   return { token, profile: mapProfile(profileRow, custRow) };
 }
@@ -1205,7 +1205,7 @@ export async function handler(event) {
           issue_date: today,
           expiry_date: expiry,
           status: 'Active',
-          terms: cmp.terms || 'Valid at Pari Collection offline boutique only.',
+          terms: cmp.terms || 'Valid at Pari Collection offline store only.',
           scratched: true,
           scratched_at: new Date().toISOString(),
           redeemed: false,
@@ -1731,7 +1731,7 @@ export async function handler(event) {
         await pushNotification(
           cp.customerId,
           'Reward Earned',
-          `Coupon ${cp.code} (${cp.shortLabel}) redeemed on your ₹${bill} boutique bill.`,
+          `Coupon ${cp.code} (${cp.shortLabel}) redeemed on your ₹${bill} store bill.`,
           'reward'
         );
       }
@@ -1756,7 +1756,7 @@ export async function handler(event) {
           code,
           coupon_code: code,
           customer_id: customerId,
-          customer_name: String(body.customerName || 'Boutique Guest').trim(),
+          customer_name: String(body.customerName || 'Store Guest').trim(),
           customer_phone: cleanPhone,
           reward_id: reward.id,
           reward_title: body.title ? String(body.title).trim() : reward.title,
@@ -1951,7 +1951,7 @@ export async function handler(event) {
           purchase_amount: amount,
           amount: netPaid,
           final_amount: netPaid,
-          items_summary: String(body.itemsSummary || 'Boutique Purchase'),
+          items_summary: String(body.itemsSummary || 'Store Purchase'),
           coupon_code: appliedCode,
           discount_applied: discountApplied,
           discount_amount: discountApplied,
@@ -1962,7 +1962,7 @@ export async function handler(event) {
       await pushNotification(
         cust.id,
         'Purchase Recorded',
-        `Invoice ${invoiceNumber}: ₹${netPaid} recorded for ${String(body.itemsSummary || 'Boutique Purchase')}.`,
+        `Invoice ${invoiceNumber}: ₹${netPaid} recorded for ${String(body.itemsSummary || 'Store Purchase')}.`,
         'purchase'
       );
       return jsonResponse(201, { purchase: mapPurchase(pur[0]) });

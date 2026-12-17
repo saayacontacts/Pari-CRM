@@ -1,17 +1,19 @@
-export const PARI_LOGO_SRC = '/assets/aistudio/WhatsApp_Image_2026-12-17_at_11.22.11_PM_0c0d0372.jpeg';
+export const PARI_LOGO_SRC = '/assets/pari-logo.png';
 
 interface BrandLogoProps {
   src?: string;
   alt?: string;
-  size?: 'xs' | 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | '2xl' | '3xl';
   className?: string;
 }
 
 const SIZE_CLASSES = {
-  xs: 'w-7 h-7 rounded-lg',
-  sm: 'w-9 h-9 rounded-xl',
-  md: 'w-11 h-11 rounded-xl',
-  lg: 'w-14 h-14 rounded-2xl',
+  xs: 'w-7 h-7',
+  sm: 'w-9 h-9',
+  md: 'w-11 h-11',
+  lg: 'w-14 h-14',
+  '2xl': 'w-16 h-16 sm:w-[72px] sm:h-[72px] md:w-20 md:h-20',
+  '3xl': 'w-28 h-28 sm:w-[132px] sm:h-[132px]',
 } as const;
 
 export function BrandLogo({
@@ -22,13 +24,12 @@ export function BrandLogo({
 }: BrandLogoProps) {
   const imageSrc = src?.trim() || PARI_LOGO_SRC;
   return (
-    <span
-      className={`inline-flex items-center justify-center bg-white border border-[#F0D78C]/70 overflow-hidden shrink-0 shadow-2xs ${SIZE_CLASSES[size]} ${className}`}
-    >
+    <span className={`inline-flex items-center justify-center shrink-0 ${SIZE_CLASSES[size]} ${className}`}>
       <img
         src={imageSrc}
         alt={alt}
-        className="w-full h-full object-cover object-center scale-[1.14]"
+        referrerPolicy="no-referrer"
+        className="w-full h-full object-contain object-center drop-shadow-xs"
       />
     </span>
   );

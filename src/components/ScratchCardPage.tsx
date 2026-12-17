@@ -353,7 +353,7 @@ export function ScratchCardPage({ lang, cardCode, onGoRegister }: ScratchCardPag
       `Valid Until: ${formatDate(coupon.expiryDate)}`,
       'Redemption: *Offline Store Only*',
       '',
-      settings?.storeAddress ? `Store: ${settings.storeAddress}` : 'Visit Pari Collection boutique to redeem!',
+      settings?.storeAddress ? `Store: ${settings.storeAddress}` : 'Visit Pari Collection store to redeem!',
     ].join('\n')
   )}`;
 
@@ -364,13 +364,13 @@ export function ScratchCardPage({ lang, cardCode, onGoRegister }: ScratchCardPag
       <canvas ref={confettiRef} className="fixed inset-0 w-full h-full pointer-events-none z-50" aria-hidden="true" />
 
       <div className="max-w-6xl mx-auto px-4 md:px-7 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-        {/* Left Boutique Column */}
+        {/* Left Store Column */}
         <div className="lg:col-span-6 order-2 lg:order-1">
           <p className="text-xs font-semibold text-[#C2185B] mb-2">
             PARI COLLECTION · {t.offlineOnlyLabel}
           </p>
           <h1 className="font-display text-3xl md:text-4xl font-bold text-[#1F1419] text-balance mb-3">
-            Unwrap your pre-assigned boutique shopping gift
+            Unwrap your pre-assigned store shopping gift
           </h1>
           <p className="text-sm md:text-base text-[#5C4650] mb-6 max-w-[52ch]">
             This card was prepared exclusively for <strong>{coupon.customerName}</strong>. Scratch at least 40% of the silver coating to reveal your code.
@@ -386,7 +386,7 @@ export function ScratchCardPage({ lang, cardCode, onGoRegister }: ScratchCardPag
                 <Gift className={`w-8 h-8 ${revealed ? 'text-[#C2185B]' : 'text-[#FFD54F]'}`} />
               </div>
               <p className="text-xs font-semibold text-[#5C4650]">
-                {revealed ? 'Reward unwrapped! Present code at counter.' : 'Pre-assigned boutique gift sealed inside'}
+                {revealed ? 'Reward unwrapped! Present code at counter.' : 'Pre-assigned store gift sealed inside'}
               </p>
             </div>
 
@@ -521,7 +521,7 @@ export function ScratchCardPage({ lang, cardCode, onGoRegister }: ScratchCardPag
 
               {!revealed && (
                 <div className="mt-2 flex items-center justify-between text-xs text-[#7A626D]">
-                  <span>Valid at Pari Collection offline boutique only</span>
+                  <span>Valid at Pari Collection offline store only</span>
                   <button
                     type="button"
                     onClick={() => void triggerReveal()}

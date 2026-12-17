@@ -273,7 +273,7 @@ export function VerifyCardPage({
                         <span className="text-xs font-bold uppercase tracking-wider">REDEMPTION SUCCESSFUL</span>
                       </div>
                       <h1 className="font-display text-2xl font-bold text-[#1F1419]">{shopName} Receipt</h1>
-                      <p className="text-xs text-[#5C4650]">Single-Use Boutique Reward Redemption Confirmed</p>
+                      <p className="text-xs text-[#5C4650]">Single-Use Store Reward Redemption Confirmed</p>
                     </div>
                   </div>
                   <span className="font-mono text-xs font-bold px-3 py-1 rounded-lg bg-[#EEFAF3] text-[#0F6E3D] border border-[#BFE8CF] tabular-nums">

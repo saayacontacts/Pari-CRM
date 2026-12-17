@@ -26,7 +26,7 @@ const REVIEWS = [
   {
     name: 'Ananya Verma',
     city: 'Lucknow',
-    text: 'Ordered bridal lehengas and festive Banarasi sarees at the boutique. Scanning the Prime counter QR unlocked ₹150 OFF immediately at billing!',
+    text: 'Ordered bridal lehengas and festive Banarasi sarees at the store. Scanning the Prime counter QR unlocked ₹150 OFF immediately at billing!',
     category: 'Bridal Sarees',
   },
   {
@@ -38,7 +38,7 @@ const REVIEWS = [
   {
     name: 'Meera Patel',
     city: 'Surat',
-    text: 'Warm boutique hospitality and genuine craftsmanship. Their festive offers on WhatsApp help me pick new arrivals before stock runs out.',
+    text: 'Warm store hospitality and genuine craftsmanship. Their festive offers on WhatsApp help me pick new arrivals before stock runs out.',
     category: 'Designer Suits',
   },
 ];
@@ -87,7 +87,7 @@ const COLLECTIONS = [
 
 export function InfoPages({ route, config, onNavigate }: InfoPagesProps) {
   const shopName = config?.shopName?.trim() || 'Pari Collection';
-  const storeAddress = config?.storeAddress?.trim() || 'Boutique Showroom Address configured in Store Settings';
+  const storeAddress = config?.storeAddress?.trim() || 'Store Showroom Address configured in Store Settings';
   const openingHours = config?.openingHours?.trim() || 'Store hours configured in Admin Settings';
   const waDigits = (config?.whatsappShopNumber || '').replace(/\D/g, '');
   const contactNumber = config?.contactNumber?.trim() || '';
@@ -118,7 +118,7 @@ export function InfoPages({ route, config, onNavigate }: InfoPagesProps) {
             </h1>
             <p className="text-sm sm:text-base text-[#5C4650] leading-relaxed">
               {config?.footerDescription ||
-                `${shopName} is a curated women's ethnic and contemporary fashion boutique dedicated to timeless silhouettes, fine fabrics, and personal styling assistance.`}
+                `${shopName} is a curated women's ethnic and contemporary fashion store dedicated to timeless silhouettes, fine fabrics, and personal styling assistance.`}
             </p>
             <p className="text-sm text-[#5C4650] leading-relaxed">
               Through our digital Prime Membership &amp; Customer Portal, guests enjoy exclusive festive offers, server-verified lucky scratch cards, and instant single-scan QR redemption at our offline billing counter.
@@ -166,10 +166,10 @@ export function InfoPages({ route, config, onNavigate }: InfoPagesProps) {
         {route === 'offers' && (
           <div className="space-y-6">
             <div className="bg-white rounded-2xl border border-[#F3CDDB] p-6 md:p-8 space-y-3">
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#C2185B]">Boutique Promotions</p>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#C2185B]">Store Promotions</p>
               <h1 className="font-display text-3xl font-bold text-[#1F1419]">Latest Offers &amp; Campaigns</h1>
               <p className="text-sm text-[#5C4650]">
-                Claim live boutique offers directly inside your Customer Portal to unlock coupon codes for your next store visit.
+                Claim live store offers directly inside your Customer Portal to unlock coupon codes for your next store visit.
               </p>
             </div>
 
@@ -177,7 +177,7 @@ export function InfoPages({ route, config, onNavigate }: InfoPagesProps) {
               <div className="bg-white rounded-2xl border border-[#1F1419]/10 p-8 text-center space-y-3">
                 <Sparkles className="w-7 h-7 text-[#C2185B] mx-auto" />
                 <p className="text-sm font-semibold text-[#1F1419]">
-                  {config?.activeCampaignName || 'Festive Boutique Rewards Active'}
+                  {config?.activeCampaignName || 'Festive Store Rewards Active'}
                 </p>
                 <p className="text-xs text-[#5C4650]">
                   Sign in to your Customer Portal to claim member-only offers and view available scratch cards.
@@ -225,7 +225,7 @@ export function InfoPages({ route, config, onNavigate }: InfoPagesProps) {
           <div className="bg-white rounded-2xl border border-[#F3CDDB] p-6 md:p-9 space-y-6">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#C2185B]">
-                {route === 'location' ? 'Visit Our Store' : 'Boutique Assistance'}
+                {route === 'location' ? 'Visit Our Store' : 'Store Assistance'}
               </p>
               <h1 className="font-display text-3xl font-bold text-[#1F1419] mt-1">
                 {route === 'location' ? 'Store Location & Hours' : `Contact ${shopName}`}
@@ -399,7 +399,7 @@ export function InfoPages({ route, config, onNavigate }: InfoPagesProps) {
             <h1 className="font-display text-3xl font-bold text-[#1F1419]">{shopName} Sitemap</h1>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 text-sm">
               <div className="space-y-2">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-[#C2185B]">Boutique &amp; Membership</h2>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[#C2185B]">Store &amp; Membership</h2>
                 <ul className="space-y-1.5 text-[#5C4650]">
                   <li>
                     <button type="button" onClick={() => onNavigate('home')} className="hover:text-[#C2185B] cursor-pointer">
@@ -537,7 +537,7 @@ export function InfoPages({ route, config, onNavigate }: InfoPagesProps) {
               {route === 'privacy' && (
                 <>
                   <p>
-                    {shopName} collects your name, WhatsApp mobile number, optional email address, and boutique preferences strictly to issue your unique Customer ID, maintain purchase history, and deliver promotional offers you consent to receive.
+                    {shopName} collects your name, WhatsApp mobile number, optional email address, and store preferences strictly to issue your unique Customer ID, maintain purchase history, and deliver promotional offers you consent to receive.
                   </p>
                   <p>
                     Staff verification screens mask customer phone numbers, and verification QR tokens contain no personal contact details. You may unsubscribe from promotional WhatsApp alerts anytime from the footer.
@@ -557,7 +557,7 @@ export function InfoPages({ route, config, onNavigate }: InfoPagesProps) {
               {route === 'refund-policy' && (
                 <>
                   <p>
-                    Purchases made at our offline boutique may be eligible for size or piece exchange within 7 days of the invoice date provided garments are unworn, unwashed, with original price tags intact and original bill presented.
+                    Purchases made at our offline store may be eligible for size or piece exchange within 7 days of the invoice date provided garments are unworn, unwashed, with original price tags intact and original bill presented.
                   </p>
                   <p>
                     Altered bridal couture, festive clearance items, and redeemed promotional discounts are non-refundable unless defective at delivery.
@@ -577,7 +577,7 @@ export function InfoPages({ route, config, onNavigate }: InfoPagesProps) {
               {route === 'shipping-policy' && (
                 <>
                   <p>
-                    {shopName} operates primarily as an offline fashion boutique. Where local courier or bespoke alteration dispatch is arranged at the store counter, timelines and handling fees are confirmed directly on your store invoice.
+                    {shopName} operates primarily as an offline fashion store. Where local courier or bespoke alteration dispatch is arranged at the store counter, timelines and handling fees are confirmed directly on your store invoice.
                   </p>
                 </>
               )}

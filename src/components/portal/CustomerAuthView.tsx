@@ -126,7 +126,7 @@ export function CustomerAuthView({
               </p>
             </div>
             <h1 className="font-display text-3xl md:text-4xl font-bold text-[#1F1419] mt-2 leading-tight">
-              Your Boutique Rewards &amp; Coupon Vault
+              Your Store Rewards &amp; Coupon Vault
             </h1>
             <p className="text-sm md:text-base text-[#5C4650] mt-3 leading-relaxed">
               Sign in to access your Prime Membership coupons, scratch lucky reward cards, track store purchases, and claim festival offers.

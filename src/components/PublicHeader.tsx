@@ -43,14 +43,14 @@ export function PublicHeader({ route, lang, onNavigate }: PublicHeaderProps) {
 
   return (
     <header className="border-b border-[#1F1419]/10 bg-white/95 backdrop-blur-md md:sticky md:top-0 z-30">
-      <div className="max-w-6xl mx-auto px-4 md:px-7 h-14 md:h-16 flex items-center justify-between gap-4 md:gap-8">
+      <div className="max-w-6xl mx-auto px-3 sm:px-4 md:px-7 min-h-[88px] sm:min-h-[96px] md:h-28 py-2 flex items-center justify-between gap-2 sm:gap-4 md:gap-8">
         {/* Zone 1: Single-line Brand Wordmark & Logo */}
         <button
           type="button"
           onClick={() => onNavigate('home')}
-          className="font-display text-lg md:text-xl font-bold tracking-wide text-[#C2185B] whitespace-nowrap shrink-0 cursor-pointer text-left inline-flex items-center gap-2.5"
+          className="font-display text-sm sm:text-xl md:text-2xl font-bold tracking-wide text-[#C2185B] whitespace-nowrap shrink-0 cursor-pointer text-left inline-flex items-center gap-2 sm:gap-3 md:gap-3.5"
         >
-          <BrandLogo size="sm" alt="Pari Collection" />
+          <BrandLogo size="2xl" alt="Pari Collection" />
           <span>PARI COLLECTION</span>
         </button>
 
@@ -59,7 +59,7 @@ export function PublicHeader({ route, lang, onNavigate }: PublicHeaderProps) {
           <button
             type="button"
             onClick={() => onNavigate('home')}
-            className={`text-sm font-medium whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
+            className={`text-[15px] font-medium whitespace-nowrap shrink-0 py-1.5 border-b-2 transition-colors cursor-pointer ${
               route === 'home'
                 ? 'text-[#C2185B] border-[#C2185B]'
                 : 'text-[#5C4650] border-transparent hover:text-[#C2185B]'
@@ -70,7 +70,7 @@ export function PublicHeader({ route, lang, onNavigate }: PublicHeaderProps) {
           <button
             type="button"
             onClick={() => onNavigate('register')}
-            className={`text-sm font-medium whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
+            className={`text-[15px] font-medium whitespace-nowrap shrink-0 py-1.5 border-b-2 transition-colors cursor-pointer ${
               route === 'register' || route === 'success'
                 ? 'text-[#C2185B] border-[#C2185B]'
                 : 'text-[#5C4650] border-transparent hover:text-[#C2185B]'
@@ -81,7 +81,7 @@ export function PublicHeader({ route, lang, onNavigate }: PublicHeaderProps) {
           <button
             type="button"
             onClick={() => onNavigate('scratch', 'PARI-502481')}
-            className={`text-sm font-medium whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
+            className={`text-[15px] font-medium whitespace-nowrap shrink-0 py-1.5 border-b-2 transition-colors cursor-pointer ${
               route === 'scratch'
                 ? 'text-[#C2185B] border-[#C2185B]'
                 : 'text-[#5C4650] border-transparent hover:text-[#C2185B]'
@@ -92,7 +92,7 @@ export function PublicHeader({ route, lang, onNavigate }: PublicHeaderProps) {
           <button
             type="button"
             onClick={() => onNavigate('portal')}
-            className={`text-sm font-medium whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
+            className={`text-[15px] font-medium whitespace-nowrap shrink-0 py-1.5 border-b-2 transition-colors cursor-pointer ${
               route === 'portal'
                 ? 'text-[#C2185B] border-[#C2185B]'
                 : 'text-[#5C4650] border-transparent hover:text-[#C2185B]'
@@ -100,21 +100,10 @@ export function PublicHeader({ route, lang, onNavigate }: PublicHeaderProps) {
           >
             My Account
           </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('admin')}
-            className={`text-sm font-medium whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
-              route === 'admin'
-                ? 'text-[#C2185B] border-[#C2185B]'
-                : 'text-[#5C4650] border-transparent hover:text-[#C2185B]'
-            }`}
-          >
-            {t.navAdmin}
-          </button>
         </nav>
 
         {/* Zone 3: Single primary CTA (+ mobile quick portal shortcut) */}
-        <div className="shrink-0 flex items-center gap-2">
+        <div className="shrink-0 flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => onNavigate('portal')}
@@ -133,7 +122,7 @@ export function PublicHeader({ route, lang, onNavigate }: PublicHeaderProps) {
             <button
               type="button"
               onClick={() => onNavigate('home')}
-              className="min-h-[40px] px-3.5 md:px-4 py-2 text-xs md:text-sm font-semibold rounded-lg border border-[#1F1419]/20 text-[#1F1419] hover:border-[#C2185B] hover:text-[#C2185B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[42px] md:min-h-[46px] px-3 sm:px-4 md:px-5 py-2 text-xs md:text-sm font-semibold rounded-lg border border-[#1F1419]/20 text-[#1F1419] hover:border-[#C2185B] hover:text-[#C2185B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {t.navBoutique}
             </button>
@@ -141,7 +130,7 @@ export function PublicHeader({ route, lang, onNavigate }: PublicHeaderProps) {
             <button
               type="button"
               onClick={() => onNavigate('register')}
-              className="min-h-[40px] px-3.5 md:px-4 py-2 text-xs md:text-sm font-semibold rounded-lg bg-[#C2185B] text-white hover:bg-[#A01149] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[42px] md:min-h-[46px] px-3 sm:px-4 md:px-5 py-2 text-xs md:text-sm font-semibold rounded-lg bg-[#C2185B] text-white hover:bg-[#A01149] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {t.joinClubCta}
             </button>

@@ -23,7 +23,7 @@ export function SuccessPage({
   const t = getCopy(lang);
   const cleanShopNum = whatsappShopNumber.replace(/\D/g, '') || '919876543210';
   const waGreeting = encodeURIComponent(
-    `Namaste PARI COLLECTION! I just joined the Prime Membership (Member ID: ${customer.id}, Name: ${customer.name}). Excited to visit the boutique!`
+    `Namaste PARI COLLECTION! I just joined the Prime Membership (Member ID: ${customer.id}, Name: ${customer.name}). Excited to visit the store!`
   );
   const waBoutiqueUrl = `https://wa.me/${cleanShopNum}?text=${waGreeting}`;
 
@@ -41,7 +41,7 @@ export function SuccessPage({
           <p className="text-sm md:text-base text-[#5C4650]">{t.successSubtitle}</p>
         </div>
 
-        {/* Boutique Member ID Card */}
+        {/* Store Member ID Card */}
         <div className="bg-[#FFF3F7] border border-[#F3CDDB] rounded-2xl p-6 md:p-8 mb-6 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-[#F3CDDB]">
             <div>

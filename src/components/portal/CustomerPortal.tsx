@@ -58,7 +58,7 @@ interface CustomerPortalProps {
 const FAQS = [
   {
     q: 'How do I redeem my Pari Collection coupon or scratch card reward?',
-    a: 'Visit the Pari Collection boutique and share your Coupon Code (PARI-XXXXXX) or Scratch Card Code (PARISC-YYYYMM-000001) at the billing counter before your invoice is generated. Staff will verify the code and confirm redemption once.',
+    a: 'Visit the Pari Collection store and share your Coupon Code (PARI-XXXXXX) or Scratch Card Code (PARISC-YYYYMM-000001) at the billing counter before your invoice is generated. Staff will verify the code and confirm redemption once.',
   },
   {
     q: 'Can I scratch or redeem the same card more than once?',
@@ -323,7 +323,7 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
         ctx.strokeStyle = '#D4AF37';
         ctx.stroke();
         ctx.clip();
-        ctx.drawImage(logoImg, sw * 0.08, sh * 0.08, sw * 0.84, sh * 0.84, 54, 50, 44, 44);
+        ctx.drawImage(logoImg, 0, 0, sw, sh, 54, 50, 44, 44);
         ctx.restore();
       }
     } catch {
@@ -675,7 +675,7 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
                             className="rounded-xl border border-[#F0D78C] bg-[#FFF9E6]/60 p-4 flex items-center justify-between gap-3"
                           >
                             <div>
-                              <p className="text-sm font-bold text-[#1F1419]">Lucky Boutique Scratch Card</p>
+                              <p className="text-sm font-bold text-[#1F1419]">Lucky Store Scratch Card</p>
                               <p className="text-xs font-mono text-[#7A626D] tabular-nums">
                                 {sc.scratchCardCode} · Exp {sc.expiryDate}
                               </p>
@@ -747,7 +747,7 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
                   <Tag className="w-5 h-5 text-[#C2185B] shrink-0" />
                   <div>
                     <p className="text-sm font-semibold text-[#1F1419]">Offers &amp; Promotions</p>
-                    <p className="text-xs text-[#7A626D]">{data.offers.length} active boutique deals</p>
+                    <p className="text-xs text-[#7A626D]">{data.offers.length} active store deals</p>
                   </div>
                 </button>
                 <button
@@ -757,7 +757,7 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
                 >
                   <MessageCircle className="w-5 h-5 text-[#15803D] shrink-0" />
                   <div>
-                    <p className="text-sm font-semibold text-[#1F1419]">Boutique Support</p>
+                    <p className="text-sm font-semibold text-[#1F1419]">Store Support</p>
                     <p className="text-xs text-[#7A626D]">WhatsApp &amp; store hours</p>
                   </div>
                 </button>
@@ -802,7 +802,7 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
                     onClick={() => setTab('offers')}
                     className="min-h-[40px] px-4 rounded-xl bg-[#C2185B] text-white text-xs font-semibold cursor-pointer"
                   >
-                    Browse Boutique Offers
+                    Browse Store Offers
                   </button>
                 </div>
               ) : (
@@ -958,7 +958,7 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
                         {lockedSecret ? (
                           <div>
                             <h3 className="font-display text-xl font-bold text-[#1F1419]">
-                              Surprise Boutique Reward
+                              Surprise Store Reward
                             </h3>
                             <p className="text-xs text-[#5C4650] mt-1">
                               Could be ₹50 OFF, ₹100 OFF, 5% OFF, 10% OFF, Special Gift, or Next Visit Discount!
@@ -1427,7 +1427,7 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
                     />
                     <p className="text-[11px] text-[#7A626D] mt-1">
                       {profile.whatsappVerified
-                        ? 'WhatsApp number verified for boutique coupons & purchase receipts.'
+                        ? 'WhatsApp number verified for store coupons & purchase receipts.'
                         : 'Enter your active 10-digit WhatsApp number to verify it.'}
                     </p>
                   </div>
@@ -1565,7 +1565,7 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
                   <div className="flex items-start gap-3">
                     <MessageCircle className="w-6 h-6 text-[#15803D] shrink-0" />
                     <div>
-                      <h2 className="font-display text-lg font-bold text-[#1F1419]">WhatsApp Boutique Desk</h2>
+                      <h2 className="font-display text-lg font-bold text-[#1F1419]">WhatsApp Store Desk</h2>
                       <p className="text-xs text-[#5C4650] mt-1">
                         Ask about new ethnic arrivals, coupon eligibility, or bridal appointments.
                       </p>

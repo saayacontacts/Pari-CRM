@@ -178,7 +178,7 @@ export function ScratchCardModal({
         <div className="px-5 py-4 border-b border-[#1F1419]/10 flex items-center justify-between bg-[#FFFDF8]">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[#C2185B]" />
-            <h3 className="font-display text-lg font-bold text-[#1F1419]">Boutique Scratch Card</h3>
+            <h3 className="font-display text-lg font-bold text-[#1F1419]">Store Scratch Card</h3>
           </div>
           <button
             type="button"
@@ -297,7 +297,7 @@ export function ScratchCardModal({
                 Cashier Verification QR · Single-Use In-Store
               </p>
               <p className="text-[11px] text-[#7A626D]">
-                Ask our boutique cashier to scan this QR code at billing.
+                Ask our store cashier to scan this QR code at billing.
               </p>
             </div>
           )}

@@ -70,7 +70,7 @@ export function RegisterPage({ lang, onRegistered }: RegisterPageProps) {
     <section className="py-8 md:py-14 bg-[#FFFCFA]">
       <div className="max-w-6xl mx-auto px-4 md:px-7">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-          {/* Left Editorial Boutique Info */}
+          {/* Left Editorial Store Info */}
           <div className="lg:col-span-5 flex flex-col justify-between bg-[#FFF3F7] border border-[#F3CDDB] rounded-2xl p-6 md:p-8">
             <div>
               <p className="text-xs font-semibold text-[#C2185B] mb-2">
@@ -88,7 +88,7 @@ export function RegisterPage({ lang, onRegistered }: RegisterPageProps) {
                 </li>
                 <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-[#C2185B] shrink-0 mt-0.5" />
-                  <span>Up to ₹150 OFF or Special Boutique Gift at store checkout</span>
+                  <span>Up to ₹150 OFF or Special Store Gift at store checkout</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-[#C2185B] shrink-0 mt-0.5" />
@@ -100,7 +100,7 @@ export function RegisterPage({ lang, onRegistered }: RegisterPageProps) {
             <div className="rounded-xl overflow-hidden border border-[#F0D78C] bg-white aspect-[4/3]">
               <img
                 src={scratchPromoImg}
-                alt="Pari Collection boutique gift envelope"
+                alt="Pari Collection store gift envelope"
                 className="w-full h-full object-cover"
                 referrerPolicy="no-referrer"
               />
@@ -238,7 +238,7 @@ export function RegisterPage({ lang, onRegistered }: RegisterPageProps) {
                   </label>
                   {showPrivacyNote && (
                     <p className="mt-2.5 pl-7 text-xs text-[#5C4650] leading-relaxed">
-                      Pari Collection uses your name, mobile number, and optional profile details solely to issue and verify your offline boutique coupons and send store updates if you opted in. We never sell or share your contact details with third parties.
+                      Pari Collection uses your name, mobile number, and optional profile details solely to issue and verify your offline store coupons and send store updates if you opted in. We never sell or share your contact details with third parties.
                     </p>
                   )}
                 </div>

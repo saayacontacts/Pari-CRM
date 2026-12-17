@@ -1,6 +1,6 @@
 {
   "name": "Pari Collection — Lucky Shopping Scratch Card",
-  "description": "Mobile-first digital scratch card and offline store coupon manager for Pari Collection women's fashion boutique.",
+  "description": "Mobile-first digital scratch card and offline store coupon manager for Pari Collection women's fashion store.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

@@ -19,7 +19,7 @@ export function HomePage({ config, lang, onToggleLang, onNavigate }: HomePagePro
 
   return (
     <div className="bg-white">
-      {/* Boutique Hero & Language Bar */}
+      {/* Store Hero & Language Bar */}
       <section className="bg-gradient-to-b from-[#FFFCFA] to-white py-8 md:py-14 border-b border-[#1F1419]/8">
         <div className="max-w-6xl mx-auto px-4 md:px-7">
           {/* Sub-header Toolbar: Language Switch & Active Campaign Metadata */}
@@ -97,7 +97,7 @@ export function HomePage({ config, lang, onToggleLang, onNavigate }: HomePagePro
               <div className="sm:col-span-2 rounded-2xl overflow-hidden border border-[#F3CDDB] bg-[#FFF3F7] aspect-[16/9]">
                 <img
                   src={showcaseImg}
-                  alt="Pari Collection women's fashion boutique showroom interior"
+                  alt="Pari Collection women's fashion store showroom interior"
                   className="w-full h-full object-cover"
                   referrerPolicy="no-referrer"
                 />
