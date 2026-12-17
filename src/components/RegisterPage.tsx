@@ -1,0 +1,261 @@
+import { useState, type FormEvent } from 'react';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import { api } from '../api.ts';
+import { getCopy } from '../i18n.ts';
+import type { Coupon, Customer, Language } from '../types.ts';
+import scratchPromoImg from '../assets/images/scratch_card_promo_1797447799422.jpg';
+
+interface RegisterPageProps {
+  lang: Language;
+  onRegistered: (result: { customer: Customer; coupon: Coupon; isReturning: boolean }) => void;
+}
+
+const GENDERS = [
+  'Female',
+  'Male',
+  'Non-binary',
+  'Prefer not to say',
+];
+
+export function RegisterPage({ lang, onRegistered }: RegisterPageProps) {
+  const t = getCopy(lang);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [city, setCity] = useState('');
+  const [birthday, setBirthday] = useState('');
+  const [gender, setGender] = useState(GENDERS[0]);
+  const [whatsappOptIn, setWhatsappOptIn] = useState(true);
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [showPrivacyNote, setShowPrivacyNote] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+
+    const cleanPhone = phone.replace(/\D/g, '');
+    if (name.trim().length < 2) {
+      setError('Please enter your full name (at least 2 characters).');
+      return;
+    }
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      setError('Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.');
+      return;
+    }
+    if (!privacyAccepted) {
+      setError('Please accept the Privacy Policy to receive your Pari Collection scratch card.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const result = await api.registerClubCustomer({
+        name: name.trim(),
+        phone: cleanPhone,
+        city: city.trim() || undefined,
+        birthday: birthday || undefined,
+        favoriteCategory: gender,
+        whatsappOptIn,
+      });
+      onRegistered(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Registration failed. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <section className="py-8 md:py-14 bg-[#FFFCFA]">
+      <div className="max-w-6xl mx-auto px-4 md:px-7">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+          {/* Left Editorial Boutique Info */}
+          <div className="lg:col-span-5 flex flex-col justify-between bg-[#FFF3F7] border border-[#F3CDDB] rounded-2xl p-6 md:p-8">
+            <div>
+              <p className="text-xs font-semibold text-[#C2185B] mb-2">
+                PARI COLLECTION · {t.offlineOnlyLabel}
+              </p>
+              <h1 className="font-display text-2xl md:text-3xl font-bold text-[#1F1419] text-balance mb-3">
+                {t.registerTitle}
+              </h1>
+              <p className="text-sm text-[#5C4650] mb-6 leading-relaxed">{t.registerSubtitle}</p>
+
+              <ul className="space-y-3 text-sm text-[#1F1419] mb-6">
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-[#C2185B] shrink-0 mt-0.5" />
+                  <span>Instant pre-assigned Lucky Shopping Scratch Card</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-[#C2185B] shrink-0 mt-0.5" />
+                  <span>Up to ₹150 OFF or Special Boutique Gift at store checkout</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-[#C2185B] shrink-0 mt-0.5" />
+                  <span>Zero app download or compulsory password required</span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="rounded-xl overflow-hidden border border-[#F0D78C] bg-white aspect-[4/3]">
+              <img
+                src={scratchPromoImg}
+                alt="Pari Collection boutique gift envelope"
+                className="w-full h-full object-cover"
+                referrerPolicy="no-referrer"
+              />
+            </div>
+          </div>
+
+          {/* Right Form Card */}
+          <div className="lg:col-span-7 bg-white border border-[#1F1419]/10 rounded-2xl p-6 md:p-8 shadow-sm">
+            <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+              {error && (
+                <div
+                  role="alert"
+                  className="p-3.5 rounded-lg bg-[#FDF1F3] border border-[#F2C2C8] text-sm font-medium text-[#A11A2B]"
+                >
+                  {error}
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="reg-name" className="block text-sm font-semibold text-[#1F1419] mb-1.5">
+                  {t.nameLabel}
+                </label>
+                <input
+                  id="reg-name"
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Priya Sharma"
+                  required
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-[#1F1419]/20 text-sm focus:border-[#C2185B] focus:outline-none focus:ring-2 focus:ring-[#C2185B]/15"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="reg-phone" className="block text-sm font-semibold text-[#1F1419] mb-1.5">
+                  {t.phoneLabel}
+                </label>
+                <div className="flex">
+                  <span className="inline-flex items-center px-3.5 rounded-l-lg border border-r-0 border-[#1F1419]/20 bg-[#FFF3F7] text-sm font-semibold text-[#5C4650] tabular-nums">
+                    +91
+                  </span>
+                  <input
+                    id="reg-phone"
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                    placeholder="9876543210"
+                    required
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-r-lg border border-[#1F1419]/20 text-sm font-mono tabular-nums focus:border-[#C2185B] focus:outline-none focus:ring-2 focus:ring-[#C2185B]/15"
+                  />
+                </div>
+                <p className="mt-1 text-xs text-[#7A626D]">{t.phoneHint}</p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="reg-gender" className="block text-sm font-semibold text-[#1F1419] mb-1.5">
+                    {t.genderLabel}
+                  </label>
+                  <select
+                    id="reg-gender"
+                    value={gender}
+                    onChange={(e) => setGender(e.target.value)}
+                    className="w-full min-h-[44px] px-3 py-2.5 rounded-lg border border-[#1F1419]/20 text-sm bg-white focus:border-[#C2185B] focus:outline-none"
+                  >
+                    {GENDERS.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="reg-city" className="block text-sm font-semibold text-[#1F1419] mb-1.5">
+                    {t.cityLabel}
+                  </label>
+                  <input
+                    id="reg-city"
+                    type="text"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder="e.g. Jaipur"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-[#1F1419]/20 text-sm focus:border-[#C2185B] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="reg-birthday" className="block text-sm font-semibold text-[#1F1419] mb-1.5">
+                  {t.birthdayLabel}
+                </label>
+                <input
+                  id="reg-birthday"
+                  type="date"
+                  value={birthday}
+                  onChange={(e) => setBirthday(e.target.value)}
+                  className="w-full sm:w-64 min-h-[44px] px-3.5 py-2.5 rounded-lg border border-[#1F1419]/20 text-sm tabular-nums focus:border-[#C2185B] focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-2.5">
+                <label className="flex items-start gap-3 p-3.5 rounded-xl bg-[#FFF9E6] border border-[#F0D78C] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={whatsappOptIn}
+                    onChange={(e) => setWhatsappOptIn(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 accent-[#C2185B]"
+                  />
+                  <span className="text-sm text-[#634400] font-medium">{t.whatsappOptInLabel}</span>
+                </label>
+
+                <div className="p-3.5 rounded-xl bg-[#FFFCFA] border border-[#1F1419]/15">
+                  <label className="flex items-start gap-3 cursor-pointer">
+                    <input
+                      id="reg-privacy"
+                      type="checkbox"
+                      checked={privacyAccepted}
+                      onChange={(e) => setPrivacyAccepted(e.target.checked)}
+                      required
+                      className="mt-0.5 w-4 h-4 accent-[#C2185B]"
+                    />
+                    <span className="text-sm text-[#1F1419] font-medium">
+                      {t.privacyAcceptLabel}{' '}
+                      <button
+                        type="button"
+                        onClick={() => setShowPrivacyNote((prev) => !prev)}
+                        className="text-[#C2185B] underline underline-offset-2 font-semibold cursor-pointer"
+                      >
+                        {showPrivacyNote ? 'Hide details' : 'View policy'}
+                      </button>
+                    </span>
+                  </label>
+                  {showPrivacyNote && (
+                    <p className="mt-2.5 pl-7 text-xs text-[#5C4650] leading-relaxed">
+                      Pari Collection uses your name, mobile number, and optional profile details solely to issue and verify your offline boutique coupons and send store updates if you opted in. We never sell or share your contact details with third parties.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full min-h-[48px] px-6 py-3 rounded-lg bg-[#C2185B] text-white font-semibold text-sm hover:bg-[#A01149] disabled:opacity-60 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span>{submitting ? 'Issuing Your Card...' : t.registerSubmit}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
