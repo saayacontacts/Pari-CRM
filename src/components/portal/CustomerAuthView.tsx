@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, KeyRound, Lock, Mail, Phone, ShieldCheck, Sparkles, User } from 'lucide-react';
 import { api, setCustomerToken } from '../../api.ts';
 import type { CustomerProfile } from '../../types.ts';
+import { BrandLogo } from '../BrandLogo.tsx';
 
 interface CustomerAuthViewProps {
   onAuthenticated: (profile: CustomerProfile) => void;
@@ -118,9 +119,12 @@ export function CustomerAuthView({
         {/* Left Brand Story Panel */}
         <div className="lg:col-span-5 space-y-5">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#C2185B]">
-              Pari Collection · Customer Portal
-            </p>
+            <div className="flex items-center gap-3 mb-2">
+              <BrandLogo size="md" alt="Pari Collection" />
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#C2185B]">
+                Pari Collection · Customer Portal
+              </p>
+            </div>
             <h1 className="font-display text-3xl md:text-4xl font-bold text-[#1F1419] mt-2 leading-tight">
               Your Boutique Rewards &amp; Coupon Vault
             </h1>

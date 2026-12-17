@@ -32,6 +32,7 @@ import type {
   StaffRole,
   StoreSettings,
 } from '../../types.ts';
+import { BrandLogo } from '../BrandLogo.tsx';
 import { QrCounterStudio } from './QrCounterStudio.tsx';
 import { WhatsAppStudio } from './WhatsAppStudio.tsx';
 
@@ -741,13 +742,20 @@ export function AdminDashboard({ actor, role, onLogout, onOpenScratchCard, onOpe
       <div className="max-w-6xl mx-auto px-4 md:px-7">
         {/* Top Bar */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
-          <div>
-            <p className="text-xs font-semibold text-[#C2185B] mb-1">
-              {activeShopName} · Signed in as {actor} ({isCashier ? 'Cashier Counter' : 'Admin'})
-            </p>
-            <h1 className="font-display text-2xl md:text-3xl font-bold text-[#1F1419]">
-              {isCashier ? 'Store Counter Verification Desk' : 'Boutique CRM & Scratch Campaign Desk'}
-            </h1>
+          <div className="flex items-center gap-3.5">
+            <BrandLogo
+              src={data?.settings.footerLogoUrl || staffSettings?.footerLogoUrl}
+              size="md"
+              alt={activeShopName}
+            />
+            <div>
+              <p className="text-xs font-semibold text-[#C2185B] mb-1">
+                {activeShopName} · Signed in as {actor} ({isCashier ? 'Cashier Counter' : 'Admin'})
+              </p>
+              <h1 className="font-display text-2xl md:text-3xl font-bold text-[#1F1419]">
+                {isCashier ? 'Store Counter Verification Desk' : 'Boutique CRM & Scratch Campaign Desk'}
+              </h1>
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-2.5">

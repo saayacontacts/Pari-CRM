@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { KeyRound, Lock, ShieldCheck, UserCheck } from 'lucide-react';
 import { api, setAuthToken } from '../../api.ts';
 import type { AdminAuthStatus, StaffRole } from '../../types.ts';
+import { BrandLogo } from '../BrandLogo.tsx';
 
 interface AdminAuthGateProps {
   onAuthenticated: (actor: string, role: StaffRole) => void;
@@ -108,14 +109,17 @@ export function AdminAuthGate({ onAuthenticated, defaultRole = 'admin' }: AdminA
     <section className="py-10 md:py-16 bg-[#FFFCFA]">
       <div className="max-w-md mx-auto px-4">
         <div className="bg-white border border-[#F3CDDB] rounded-2xl p-6 md:p-8 shadow-sm">
-          <div className="w-11 h-11 rounded-xl bg-[#FFF3F7] border border-[#F3CDDB] flex items-center justify-center text-[#C2185B] mb-4">
-            {isSetup ? (
-              <KeyRound className="w-5 h-5" />
-            ) : selectedRole === 'cashier' ? (
-              <UserCheck className="w-5 h-5" />
-            ) : (
-              <Lock className="w-5 h-5" />
-            )}
+          <div className="flex items-center justify-between mb-4">
+            <BrandLogo size="md" alt="Pari Collection" />
+            <div className="w-10 h-10 rounded-xl bg-[#FFF3F7] border border-[#F3CDDB] flex items-center justify-center text-[#C2185B]">
+              {isSetup ? (
+                <KeyRound className="w-4 h-4" />
+              ) : selectedRole === 'cashier' ? (
+                <UserCheck className="w-4 h-4" />
+              ) : (
+                <Lock className="w-4 h-4" />
+              )}
+            </div>
           </div>
 
           <h1 className="font-display text-2xl font-bold text-[#1F1419] mb-1.5">

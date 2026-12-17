@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { api, getAuthToken } from '../../api.ts';
 import type { ScratchVerifyResult, StaffRole } from '../../types.ts';
+import { BrandLogo } from '../BrandLogo.tsx';
 import { AdminAuthGate } from './AdminAuthGate.tsx';
 
 interface CashierScannerPageProps {
@@ -320,13 +321,16 @@ export function CashierScannerPage({
       <div className="max-w-3xl mx-auto px-4 space-y-6">
         {/* Top Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold text-[#C2185B] uppercase tracking-wider">
-              {shopName} · Cashier QR Scanner ({staffActor} · {staffRole})
-            </p>
-            <h1 className="font-display text-2xl md:text-3xl font-bold text-[#1F1419]">
-              Billing Counter QR Redemption Scanner
-            </h1>
+          <div className="flex items-center gap-3">
+            <BrandLogo size="md" alt={shopName} />
+            <div>
+              <p className="text-xs font-semibold text-[#C2185B] uppercase tracking-wider">
+                {shopName} · Cashier QR Scanner ({staffActor} · {staffRole})
+              </p>
+              <h1 className="font-display text-2xl md:text-3xl font-bold text-[#1F1419]">
+                Billing Counter QR Redemption Scanner
+              </h1>
+            </div>
           </div>
           <button
             type="button"
@@ -451,12 +455,15 @@ export function CashierScannerPage({
             {result.status === 'REDEEMED' && result.redemption && result.card ? (
               <div className="print-only-receipt bg-white rounded-2xl border-2 border-[#15803D] p-6 md:p-7 space-y-5 shadow-md">
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#1F1419]/10 pb-4">
-                  <div>
-                    <div className="inline-flex items-center gap-2 text-[#15803D]">
-                      <CheckCircle2 className="w-5 h-5" />
-                      <span className="text-xs font-bold uppercase tracking-wider">REDEMPTION SUCCESSFUL</span>
+                  <div className="flex items-center gap-3">
+                    <BrandLogo size="md" alt={shopName} />
+                    <div>
+                      <div className="inline-flex items-center gap-2 text-[#15803D]">
+                        <CheckCircle2 className="w-5 h-5" />
+                        <span className="text-xs font-bold uppercase tracking-wider">REDEMPTION SUCCESSFUL</span>
+                      </div>
+                      <h2 className="font-display text-2xl font-bold text-[#1F1419] mt-1">{shopName} Receipt</h2>
                     </div>
-                    <h2 className="font-display text-2xl font-bold text-[#1F1419] mt-1">{shopName} Receipt</h2>
                   </div>
                   <span className="font-mono text-xs font-bold px-3 py-1.5 rounded-lg bg-[#EEFAF3] border border-[#BFE8CF] text-[#0F6E3D] tabular-nums">
                     {result.redemption.transactionId}

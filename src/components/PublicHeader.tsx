@@ -1,6 +1,7 @@
 import { UserCircle2 } from 'lucide-react';
 import { getCopy } from '../i18n.ts';
 import type { Language } from '../types.ts';
+import { BrandLogo } from './BrandLogo.tsx';
 
 export type InfoPageRoute =
   | 'about'
@@ -43,13 +44,14 @@ export function PublicHeader({ route, lang, onNavigate }: PublicHeaderProps) {
   return (
     <header className="border-b border-[#1F1419]/10 bg-white/95 backdrop-blur-md md:sticky md:top-0 z-30">
       <div className="max-w-6xl mx-auto px-4 md:px-7 h-14 md:h-16 flex items-center justify-between gap-4 md:gap-8">
-        {/* Zone 1: Single-line Brand Wordmark */}
+        {/* Zone 1: Single-line Brand Wordmark & Logo */}
         <button
           type="button"
           onClick={() => onNavigate('home')}
-          className="font-display text-lg md:text-xl font-bold tracking-wide text-[#C2185B] whitespace-nowrap shrink-0 cursor-pointer text-left"
+          className="font-display text-lg md:text-xl font-bold tracking-wide text-[#C2185B] whitespace-nowrap shrink-0 cursor-pointer text-left inline-flex items-center gap-2.5"
         >
-          PARI COLLECTION
+          <BrandLogo size="sm" alt="Pari Collection" />
+          <span>PARI COLLECTION</span>
         </button>
 
         {/* Zone 2: Concise single-line navigation links */}

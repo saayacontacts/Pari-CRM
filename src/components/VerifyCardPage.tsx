@@ -14,6 +14,7 @@ import {
 import { api, getAuthToken, getCustomerToken } from '../api.ts';
 import type { CustomerProfile, ScratchCard, ScratchRedemption, ScratchVerifyResult, StaffRole } from '../types.ts';
 import { AdminAuthGate } from './admin/AdminAuthGate.tsx';
+import { BrandLogo } from './BrandLogo.tsx';
 
 interface VerifyCardPageProps {
   token: string;
@@ -178,8 +179,8 @@ export function VerifyCardPage({
           <div className="space-y-6">
             {visitorMode === 'choose' ? (
               <div className="bg-white rounded-2xl border border-[#F3CDDB] p-6 md:p-8 shadow-sm text-center space-y-5">
-                <div className="w-14 h-14 rounded-2xl bg-[#FCE4EC] text-[#C2185B] flex items-center justify-center mx-auto">
-                  <Lock className="w-7 h-7" />
+                <div className="flex justify-center">
+                  <BrandLogo size="lg" alt={shopName} />
                 </div>
                 <div className="space-y-2">
                   <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#C2185B]">
@@ -264,13 +265,16 @@ export function VerifyCardPage({
             {staffResult.status === 'REDEEMED' && staffResult.redemption && staffResult.card ? (
               <div className="print-only-receipt bg-white rounded-2xl border-2 border-[#15803D] p-6 md:p-7 space-y-5 shadow-sm">
                 <div className="flex items-start justify-between gap-3 border-b border-[#1F1419]/10 pb-4">
-                  <div className="space-y-1">
-                    <div className="inline-flex items-center gap-2 text-[#15803D]">
-                      <CheckCircle2 className="w-5 h-5" />
-                      <span className="text-xs font-bold uppercase tracking-wider">REDEMPTION SUCCESSFUL</span>
+                  <div className="flex items-start gap-3">
+                    <BrandLogo size="md" alt={shopName} />
+                    <div className="space-y-1">
+                      <div className="inline-flex items-center gap-2 text-[#15803D]">
+                        <CheckCircle2 className="w-5 h-5" />
+                        <span className="text-xs font-bold uppercase tracking-wider">REDEMPTION SUCCESSFUL</span>
+                      </div>
+                      <h1 className="font-display text-2xl font-bold text-[#1F1419]">{shopName} Receipt</h1>
+                      <p className="text-xs text-[#5C4650]">Single-Use Boutique Reward Redemption Confirmed</p>
                     </div>
-                    <h1 className="font-display text-2xl font-bold text-[#1F1419]">{shopName} Receipt</h1>
-                    <p className="text-xs text-[#5C4650]">Single-Use Boutique Reward Redemption Confirmed</p>
                   </div>
                   <span className="font-mono text-xs font-bold px-3 py-1 rounded-lg bg-[#EEFAF3] text-[#0F6E3D] border border-[#BFE8CF] tabular-nums">
                     {staffResult.redemption.transactionId}

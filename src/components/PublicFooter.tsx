@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api.ts';
 import type { PublicConfig } from '../types.ts';
+import { BrandLogo } from './BrandLogo.tsx';
 import type { PortalTab } from './portal/CustomerPortal.tsx';
 import type { AppRoute } from './PublicHeader.tsx';
 
@@ -273,17 +274,7 @@ export function PublicFooter({
           {/* COLUMN 1: BRAND INFORMATION */}
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              {config?.footerLogoUrl ? (
-                <img
-                  src={config.footerLogoUrl}
-                  alt={shopName}
-                  className="w-11 h-11 rounded-xl object-cover border border-[#F0D78C]/40 bg-white"
-                />
-              ) : (
-                <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#C2185B] to-[#880E4F] border border-[#F0D78C]/50 flex items-center justify-center shrink-0">
-                  <span className="font-display text-xl font-bold text-[#F0D78C]">P</span>
-                </div>
-              )}
+              <BrandLogo src={config?.footerLogoUrl} alt={shopName} size="md" />
               <div>
                 <h3 className="font-display text-xl font-bold text-white tracking-wide">{shopName}</h3>
                 <p className="text-xs font-medium text-[#F0D78C]">{tagline}</p>

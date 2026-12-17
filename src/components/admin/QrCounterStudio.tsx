@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Download, Printer } from 'lucide-react';
 import type { StoreSettings } from '../../types.ts';
+import { BrandLogo } from '../BrandLogo.tsx';
 
 interface QrCounterStudioProps {
   settings: StoreSettings;
@@ -103,6 +104,9 @@ export function QrCounterStudio({ settings }: QrCounterStudioProps) {
       {/* Printable Poster Preview */}
       <div className="lg:col-span-7 flex justify-center">
         <div className="print-only-poster w-full max-w-[440px] bg-white border-2 border-[#C2185B] rounded-3xl p-8 text-center shadow-sm">
+          <div className="flex justify-center mb-3">
+            <BrandLogo src={settings.footerLogoUrl} alt={settings.shopName} size="lg" />
+          </div>
           <p className="text-xs font-semibold tracking-wider text-[#C2185B] mb-1">
             {settings.shopName} · OFFLINE STORE ONLY
           </p>

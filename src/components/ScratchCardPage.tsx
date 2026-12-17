@@ -3,6 +3,7 @@ import { Check, Copy, Gift, MessageCircle } from 'lucide-react';
 import { api } from '../api.ts';
 import { getCopy } from '../i18n.ts';
 import type { Coupon, Language, StoreSettings } from '../types.ts';
+import { BrandLogo } from './BrandLogo.tsx';
 import ethnicEditImg from '../assets/images/ethnic_wear_edit_1797447798400.jpg';
 
 interface ScratchCardPageProps {
@@ -412,11 +413,14 @@ export function ScratchCardPage({ lang, cardCode, onGoRegister }: ScratchCardPag
         <div className="lg:col-span-6 order-1 lg:order-2 flex justify-center">
           <div className="w-full max-w-[480px] bg-white border border-[#F3CDDB] rounded-3xl p-5 md:p-6 shadow-lg shadow-[#C2185B]/10">
             <div className="flex items-start justify-between gap-3 mb-4">
-              <div>
-                <span className="font-display text-lg font-bold text-[#C2185B] block leading-tight">
-                  PARI COLLECTION
-                </span>
-                <span className="text-xs font-medium text-[#5C4650]">{t.scratchCardSubtitle}</span>
+              <div className="flex items-center gap-2.5">
+                <BrandLogo src={settings?.footerLogoUrl} size="sm" alt={settings?.shopName || 'Pari Collection'} />
+                <div>
+                  <span className="font-display text-lg font-bold text-[#C2185B] block leading-tight">
+                    PARI COLLECTION
+                  </span>
+                  <span className="text-xs font-medium text-[#5C4650]">{t.scratchCardSubtitle}</span>
+                </div>
               </div>
               <span className="px-2.5 py-1 rounded-md bg-[#FFF9E6] border border-[#F0D78C] text-[11px] font-bold text-[#634400] whitespace-nowrap">
                 {t.offlineOnlyLabel}

@@ -47,15 +47,42 @@ export async function downloadScratchCardQrPng(card: ScratchCard, shopName = 'Pa
   ctx.lineWidth = 6;
   ctx.strokeRect(24, 24, canvas.width - 48, canvas.height - 48);
 
+  // Boutique Logo Emblem (if loaded)
+  try {
+    const logoImg = new Image();
+    logoImg.src = '/assets/aistudio/WhatsApp_Image_2026-12-17_at_11.22.11_PM_0c0d0372.jpeg';
+    await new Promise<void>((resolve) => {
+      logoImg.onload = () => resolve();
+      logoImg.onerror = () => resolve();
+    });
+    if (logoImg.naturalWidth > 0) {
+      const sw = logoImg.naturalWidth;
+      const sh = logoImg.naturalHeight;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(canvas.width / 2, 74, 30, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#D4AF37';
+      ctx.stroke();
+      ctx.clip();
+      ctx.drawImage(logoImg, sw * 0.08, sh * 0.08, sw * 0.84, sh * 0.84, canvas.width / 2 - 26, 48, 52, 52);
+      ctx.restore();
+    }
+  } catch {
+    // non-fatal
+  }
+
   // Header
   ctx.fillStyle = '#C2185B';
   ctx.textAlign = 'center';
   ctx.font = 'bold 24px system-ui, -apple-system, sans-serif';
-  ctx.fillText(shopName.toUpperCase(), canvas.width / 2, 92);
+  ctx.fillText(shopName.toUpperCase(), canvas.width / 2, 132);
 
   ctx.fillStyle = '#5C4650';
-  ctx.font = '600 18px system-ui, -apple-system, sans-serif';
-  ctx.fillText('OFFICIAL SCRATCH CARD VERIFICATION PASS', canvas.width / 2, 128);
+  ctx.font = '600 17px system-ui, -apple-system, sans-serif';
+  ctx.fillText('OFFICIAL SCRATCH CARD VERIFICATION PASS', canvas.width / 2, 162);
 
   // Reward Hero
   ctx.fillStyle = '#1F1419';

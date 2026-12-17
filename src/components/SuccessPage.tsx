@@ -1,6 +1,7 @@
 import { MessageCircle, Sparkles } from 'lucide-react';
 import { getCopy } from '../i18n.ts';
 import type { Coupon, Customer, Language } from '../types.ts';
+import { BrandLogo } from './BrandLogo.tsx';
 
 interface SuccessPageProps {
   lang: Language;
@@ -30,6 +31,7 @@ export function SuccessPage({
     <section className="py-10 md:py-16 bg-gradient-to-b from-[#FFFCFA] to-white">
       <div className="max-w-3xl mx-auto px-4 md:px-7">
         <div className="text-center mb-8">
+          <BrandLogo size="md" alt="Pari Collection" className="mx-auto mb-3" />
           <p className="text-xs font-semibold text-[#C2185B] mb-2">
             {isReturning ? 'Welcome Back, Prime Member' : 'PARI COLLECTION · Prime Membership Pass'}
           </p>

@@ -36,6 +36,7 @@ import type {
   ScratchCard,
 } from '../../types.ts';
 import { downloadScratchCardQrPng } from '../../utils/scratchQrExport.ts';
+import { BrandLogo, PARI_LOGO_SRC } from '../BrandLogo.tsx';
 import { ScratchCardModal } from './ScratchCardModal.tsx';
 
 export type PortalTab =
@@ -303,9 +304,35 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
     ctx.lineWidth = 6;
     ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
 
+    try {
+      const logoImg = new Image();
+      logoImg.src = PARI_LOGO_SRC;
+      await new Promise<void>((resolve) => {
+        logoImg.onload = () => resolve();
+        logoImg.onerror = () => resolve();
+      });
+      if (logoImg.naturalWidth > 0) {
+        const sw = logoImg.naturalWidth;
+        const sh = logoImg.naturalHeight;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(76, 72, 24, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#D4AF37';
+        ctx.stroke();
+        ctx.clip();
+        ctx.drawImage(logoImg, sw * 0.08, sh * 0.08, sw * 0.84, sh * 0.84, 54, 50, 44, 44);
+        ctx.restore();
+      }
+    } catch {
+      // non-fatal
+    }
+
     ctx.fillStyle = '#C2185B';
     ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
-    ctx.fillText('PARI COLLECTION · PRIME MEMBER CARD', 54, 78);
+    ctx.fillText('PARI COLLECTION · PRIME MEMBER CARD', 112, 79);
 
     ctx.fillStyle = '#1F1419';
     ctx.font = 'bold 42px Georgia, serif';
@@ -443,12 +470,15 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
           className="hidden md:flex flex-col w-64 shrink-0 bg-white rounded-2xl border border-[#1F1419]/10 p-4 h-fit sticky top-20"
           aria-label="Customer Portal Sidebar"
         >
-          <div className="pb-4 mb-3 border-b border-[#1F1419]/10">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#C2185B]">
-              {profile.membershipLevel} Member
-            </p>
-            <p className="font-display text-lg font-bold text-[#1F1419] truncate mt-0.5">{profile.fullName}</p>
-            <p className="text-xs font-mono text-[#7A626D] tabular-nums mt-0.5">{profile.customerId}</p>
+          <div className="pb-4 mb-3 border-b border-[#1F1419]/10 flex items-center gap-3">
+            <BrandLogo size="sm" alt={storeSettings.shopName} />
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#C2185B]">
+                {profile.membershipLevel} Member
+              </p>
+              <p className="font-display text-base font-bold text-[#1F1419] truncate mt-0.5">{profile.fullName}</p>
+              <p className="text-xs font-mono text-[#7A626D] tabular-nums mt-0.5">{profile.customerId}</p>
+            </div>
           </div>
 
           <nav className="space-y-1 flex-1">
@@ -1272,10 +1302,13 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
                   <div className="space-y-3 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#C2185B]">
-                        {storeSettings.shopName} · Digital Member ID Card
-                      </p>
-                      <span className="px-2.5 py-0.5 rounded-md border border-[#C2185B]/30 bg-white text-[11px] font-bold text-[#C2185B]">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <BrandLogo size="xs" alt={storeSettings.shopName} />
+                        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#C2185B] truncate">
+                          {storeSettings.shopName} · Digital Member ID Card
+                        </p>
+                      </div>
+                      <span className="px-2.5 py-0.5 rounded-md border border-[#C2185B]/30 bg-white text-[11px] font-bold text-[#C2185B] shrink-0">
                         {profile.membershipLevel} Tier
                       </span>
                     </div>
