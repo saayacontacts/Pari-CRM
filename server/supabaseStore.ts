@@ -1309,12 +1309,14 @@ export async function sbAuthenticateAdminPassword(
         ? { token: createSessionToken('Super Admin', 'super_admin'), actor: 'Super Admin', role: 'super_admin' }
         : null;
     }
-    if (roleRows[0]?.passcode_hash && verifyPasswordHash(password, roleRows[0].passcode_hash)) {
-      return {
-        token: createSessionToken(roleRows[0].display_name || 'Super Admin', 'super_admin'),
-        actor: roleRows[0].display_name || 'Super Admin',
-        role: 'super_admin',
-      };
+    if (roleRows[0]?.passcode_hash) {
+      return verifyPasswordHash(password, roleRows[0].passcode_hash)
+        ? {
+            token: createSessionToken(roleRows[0].display_name || 'Super Admin', 'super_admin'),
+            actor: roleRows[0].display_name || 'Super Admin',
+            role: 'super_admin',
+          }
+        : null;
     }
     const settingsRow = await getSettingsRow();
     if (settingsRow?.admin_password_hash && verifyPasswordHash(password, settingsRow.admin_password_hash)) {

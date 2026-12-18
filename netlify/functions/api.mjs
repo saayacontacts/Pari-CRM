@@ -1871,7 +1871,10 @@ export async function handler(event) {
           if (!constantTimeEquals(pwd, envSuper)) return jsonResponse(401, { error: 'Incorrect super admin password.' });
           return jsonResponse(200, { token: createToken('Super Admin', 'super_admin'), actor: 'Super Admin', role: 'super_admin' });
         }
-        if (roleRows[0]?.passcode_hash && verifyPasswordHash(pwd, roleRows[0].passcode_hash)) {
+        if (roleRows[0]?.passcode_hash) {
+          if (!verifyPasswordHash(pwd, roleRows[0].passcode_hash)) {
+            return jsonResponse(401, { error: 'Incorrect super admin password.' });
+          }
           return jsonResponse(200, { token: createToken(roleRows[0].display_name || 'Super Admin', 'super_admin'), actor: roleRows[0].display_name || 'Super Admin', role: 'super_admin' });
         }
         const settingsRows = await sbRequestSafe('store_settings?id=eq.1&limit=1', []);
@@ -1973,6 +1976,7 @@ export async function handler(event) {
       route === '/admin/campaigns' ||
       route === '/admin/settings' ||
       route === '/admin/settings/cashier-password' ||
+      route === '/admin/gas/sync' ||
       (route.startsWith('/admin/customers/') && route.endsWith('/status')) ||
       (route.startsWith('/admin/campaigns/') && route.endsWith('/toggle')) ||
       (route.startsWith('/admin/coupons/') && method === 'PATCH');
@@ -2581,6 +2585,69 @@ export async function handler(event) {
         body: { passcode_hash: newHash, active: true, updated_at: new Date().toISOString() },
       }).catch(() => undefined);
       return jsonResponse(200, { ok: true, message: 'Cashier counter passcode updated successfully.' });
+    }
+
+    if (route.startsWith('/admin/coupons/') && method === 'PATCH') {
+      const code = decodeURIComponent(route.replace('/admin/coupons/', '')).trim().toUpperCase();
+      if (!code || code.includes('/')) {
+        return jsonResponse(400, { error: 'Invalid coupon code.' });
+      }
+      const rows = await sbRequest(`coupons?code=eq.${encodeURIComponent(code)}&limit=1`);
+      if (!rows[0]) {
+        return jsonResponse(404, { error: 'Coupon not found.' });
+      }
+      const patch = {};
+      if (body.expiryDate && String(body.expiryDate).trim()) {
+        patch.expiry_date = String(body.expiryDate).trim();
+      }
+      if (body.customerName && String(body.customerName).trim()) {
+        patch.customer_name = String(body.customerName).trim();
+      }
+      if (body.rewardId && !rows[0].scratched && !rows[0].redeemed) {
+        const reward = getRewardById(String(body.rewardId));
+        patch.reward_id = reward.id;
+        patch.reward_title = reward.title;
+        patch.title = reward.title;
+        patch.short_label = reward.shortLabel;
+        patch.min_spend = reward.minSpend;
+        patch.minimum_purchase = reward.minSpend;
+      }
+      const updated = await patchCouponSafe(`coupons?code=eq.${encodeURIComponent(code)}`, patch);
+      await appendAudit(session.actor, 'COUPON_UPDATED', code, 'Updated coupon record');
+      return jsonResponse(200, { coupon: mapCoupon(updated[0] || rows[0]) });
+    }
+
+    if (route === '/admin/gas/sync' && method === 'POST') {
+      const gasUrl = (process.env.GAS_WEB_APP_URL || '').trim();
+      if (!gasUrl) {
+        return jsonResponse(200, { synced: false, reason: 'GAS_WEB_APP_URL is not configured.' });
+      }
+      const [customerRows, couponRows, purchaseRows, campaignRows, settingsRows] = await Promise.all([
+        sbRequestSafe('customers?order=created_at.desc', []),
+        sbRequestSafe('coupons?order=created_at.desc', []),
+        sbRequestSafe('purchases?order=created_at.desc', []),
+        sbRequestSafe('campaigns?order=created_at.desc', []),
+        sbRequestSafe('store_settings?id=eq.1&limit=1', []),
+      ]);
+      const gasRes = await fetch(gasUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'full_sync',
+          secret: (process.env.GAS_SHARED_SECRET || '').trim(),
+          payload: {
+            customers: customerRows.map(mapCustomer),
+            coupons: couponRows.map(mapCoupon),
+            purchases: purchaseRows.map(mapPurchase),
+            campaigns: campaignRows.map(mapCampaign),
+            settings: mapSettings(settingsRows[0]),
+          },
+        }),
+      });
+      if (!gasRes.ok) {
+        return jsonResponse(502, { synced: false, reason: `Sheets sync failed (${gasRes.status}).` });
+      }
+      return jsonResponse(200, { synced: true });
     }
 
     return jsonResponse(404, { error: 'Route not found.' });
