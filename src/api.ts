@@ -77,6 +77,7 @@ export const api = {
     birthday?: string;
     gender?: string;
     favoriteCategory?: string;
+    password?: string;
     whatsappOptIn: boolean;
     privacyAccepted?: boolean;
     registrationSource?: string;

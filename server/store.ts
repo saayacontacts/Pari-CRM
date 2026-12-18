@@ -1096,6 +1096,7 @@ export function registerClubCustomer(input: {
   birthday?: string;
   gender?: string;
   favoriteCategory?: string;
+  password?: string;
   whatsappOptIn: boolean;
   privacyAccepted?: boolean;
   registrationSource?: string;
@@ -1103,11 +1104,15 @@ export function registerClubCustomer(input: {
   const db = readDatabase();
   const cleanName = input.name.trim();
   const cleanPhone = input.phone.replace(/\D/g, '');
+  const cleanPassword = (input.password || '').trim();
   if (cleanName.length < 2) {
     throw new Error('Please enter your full name.');
   }
   if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
     throw new Error('Please enter a valid 10-digit Indian mobile number.');
+  }
+  if (cleanPassword.length > 0 && cleanPassword.length < 6) {
+    throw new Error('Password must be at least 6 characters.');
   }
 
   let customer = db.customers.find((c) => c.phone === cleanPhone);
@@ -1137,6 +1142,19 @@ export function registerClubCustomer(input: {
       createdAt: new Date().toISOString(),
     };
     db.customers.unshift(customer);
+  }
+
+  // Save login password in local customerAuths if provided and no password exists yet
+  if (cleanPassword) {
+    if (!db.customerAuths) db.customerAuths = [];
+    const existingAuth = db.customerAuths.find((a) => a.customerId === customer!.id);
+    if (!existingAuth) {
+      db.customerAuths.push({
+        customerId: customer.id,
+        email: customer.email || '',
+        passwordHash: hashPassword(cleanPassword),
+      });
+    }
   }
 
   // Reuse an active unscratched/unredeemed coupon for this customer if one already exists

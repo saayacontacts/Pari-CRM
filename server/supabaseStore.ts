@@ -924,15 +924,20 @@ export async function sbRegisterClubCustomer(input: {
   birthday?: string;
   gender?: string;
   favoriteCategory?: string;
+  password?: string;
   whatsappOptIn: boolean;
   privacyAccepted?: boolean;
   registrationSource?: string;
 }): Promise<{ customer: Customer; coupon: Coupon; isReturning: boolean }> {
   const cleanName = input.name.trim();
   const cleanPhone = input.phone.replace(/\D/g, '');
+  const cleanPassword = (input.password || '').trim();
   if (cleanName.length < 2) throw new Error('Please enter your full name.');
   if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
     throw new Error('Please enter a valid 10-digit Indian mobile number.');
+  }
+  if (cleanPassword.length > 0 && cleanPassword.length < 6) {
+    throw new Error('Password must be at least 6 characters.');
   }
 
   const nowIso = new Date().toISOString();
@@ -982,8 +987,53 @@ export async function sbRegisterClubCustomer(input: {
     customerRow = inserted[0];
   }
 
+  // If password provided and member doesn't have an Auth login yet, create Supabase Auth account
+  let authUserId: string | null = null;
+  if (cleanPassword) {
+    const existingProfiles = await sbRequestSafe<DbProfileRow[]>(
+      `profiles?customer_id=eq.${encodeURIComponent(customerRow.id)}&limit=1`,
+      []
+    );
+    if (!existingProfiles[0]?.auth_user_id) {
+      const authEmail = customerRow.email?.trim() || `${cleanPhone}@member.paricollection.local`;
+      try {
+        const created = await sbAuthRequest<{ id?: string; user?: { id: string } }>('admin/users', {
+          method: 'POST',
+          body: {
+            email: authEmail,
+            password: cleanPassword,
+            email_confirm: true,
+            user_metadata: {
+              full_name: cleanName,
+              whatsapp_number: cleanPhone,
+              customer_id: customerRow.id,
+              membership_level: customerRow.segment || 'New',
+            },
+          },
+        });
+        authUserId = created.id || created.user?.id || null;
+      } catch {
+        // Fallback to public signup if admin API unavailable; ignore if user already exists
+        const signed = await sbAuthRequest<{ user?: { id: string } }>('signup', {
+          method: 'POST',
+          body: {
+            email: authEmail,
+            password: cleanPassword,
+            data: {
+              full_name: cleanName,
+              whatsapp_number: cleanPhone,
+              customer_id: customerRow.id,
+              membership_level: customerRow.segment || 'New',
+            },
+          },
+        }).catch(() => null);
+        authUserId = signed?.user?.id || null;
+      }
+    }
+  }
+
   // Keep public.profiles synced with registered member (safe if table not yet migrated)
-  await ensureProfileForCustomer(customerRow, null, customerRow.email || '', {
+  await ensureProfileForCustomer(customerRow, authUserId, customerRow.email || '', {
     full_name: customerRow.name,
     whatsapp_number: customerRow.phone,
     membership_level: customerRow.segment || 'New',

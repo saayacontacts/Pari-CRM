@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowRight, CheckCircle2, LogIn } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Eye, EyeOff, Lock, LogIn } from 'lucide-react';
 import { api } from '../api.ts';
 import { getCopy } from '../i18n.ts';
 import type { Coupon, Customer, Language } from '../types.ts';
@@ -25,6 +25,8 @@ export function RegisterPage({ lang, onRegistered, onGoLogin }: RegisterPageProp
   const [city, setCity] = useState('');
   const [birthday, setBirthday] = useState('');
   const [gender, setGender] = useState(GENDERS[0]);
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [whatsappOptIn, setWhatsappOptIn] = useState(true);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [showPrivacyNote, setShowPrivacyNote] = useState(false);
@@ -44,6 +46,10 @@ export function RegisterPage({ lang, onRegistered, onGoLogin }: RegisterPageProp
       setError('Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.');
       return;
     }
+    if (password.trim().length > 0 && password.trim().length < 6) {
+      setError('Password must be at least 6 characters long (or leave blank to skip).');
+      return;
+    }
     if (!privacyAccepted) {
       setError('Please accept the Privacy Policy to receive your Pari Collection scratch card.');
       return;
@@ -58,6 +64,7 @@ export function RegisterPage({ lang, onRegistered, onGoLogin }: RegisterPageProp
         birthday: birthday || undefined,
         gender,
         favoriteCategory: gender,
+        password: password.trim() || undefined,
         whatsappOptIn,
         privacyAccepted,
         registrationSource: 'website_registration',
@@ -229,6 +236,44 @@ export function RegisterPage({ lang, onRegistered, onGoLogin }: RegisterPageProp
                   onChange={(e) => setBirthday(e.target.value)}
                   className="w-full sm:w-64 min-h-[44px] px-3.5 py-2.5 rounded-lg border border-[#1F1419]/20 text-sm tabular-nums focus:border-[#C2185B] focus:outline-none"
                 />
+              </div>
+
+              <div>
+                <label htmlFor="reg-password" className="block text-sm font-semibold text-[#1F1419] mb-1.5">
+                  {lang === 'hi'
+                    ? 'पासवर्ड बनाएं (अगली बार लॉगिन के लिए · वैकल्पिक)'
+                    : 'Create Password (for next time login · Optional)'}
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-[#7A626D] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="reg-password"
+                    type={showPassword ? 'text' : 'password'}
+                    minLength={6}
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={
+                      lang === 'hi'
+                        ? 'कम से कम 6 अक्षरों का पासवर्ड बनाएं'
+                        : 'Min. 6 characters (use with WhatsApp number to login)'
+                    }
+                    className="w-full min-h-[44px] pl-10 pr-11 py-2.5 rounded-lg border border-[#1F1419]/20 text-sm focus:border-[#C2185B] focus:outline-none focus:ring-2 focus:ring-[#C2185B]/15"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-[#7A626D] hover:text-[#C2185B] cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                <p className="mt-1 text-xs text-[#7A626D]">
+                  {lang === 'hi'
+                    ? 'अगली बार अपने WhatsApp नंबर और इस पासवर्ड से ग्राहक पोर्टल में लॉगिन करें।'
+                    : 'Sign in anytime later using your 10-digit WhatsApp number and this password.'}
+                </p>
               </div>
 
               <div className="space-y-2.5">

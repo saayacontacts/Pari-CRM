@@ -1043,9 +1043,13 @@ export async function handler(event) {
     if (route === '/public/register' && method === 'POST') {
       const cleanName = String(body.name || '').trim();
       const cleanPhone = String(body.phone || '').replace(/\D/g, '');
+      const cleanPassword = String(body.password || '').trim();
       if (cleanName.length < 2) return jsonResponse(400, { error: 'Please enter your full name.' });
       if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
         return jsonResponse(400, { error: 'Please enter a valid 10-digit Indian mobile number.' });
+      }
+      if (cleanPassword.length > 0 && cleanPassword.length < 6) {
+        return jsonResponse(400, { error: 'Password must be at least 6 characters.' });
       }
 
       const nowIso = new Date().toISOString();
@@ -1092,7 +1096,50 @@ export async function handler(event) {
         custRow = inserted[0];
       }
 
-      await ensureProfileForCustomer(custRow, null, custRow.email || '', {
+      let authUserId = null;
+      if (cleanPassword) {
+        const existingProfiles = await sbRequestSafe(
+          `profiles?customer_id=eq.${encodeURIComponent(custRow.id)}&limit=1`,
+          []
+        );
+        if (!existingProfiles[0]?.auth_user_id) {
+          const authEmail = custRow.email?.trim() || `${cleanPhone}@member.paricollection.local`;
+          try {
+            const created = await sbAuthRequest('admin/users', {
+              method: 'POST',
+              body: {
+                email: authEmail,
+                password: cleanPassword,
+                email_confirm: true,
+                user_metadata: {
+                  full_name: cleanName,
+                  whatsapp_number: cleanPhone,
+                  customer_id: custRow.id,
+                  membership_level: custRow.segment || 'New',
+                },
+              },
+            });
+            authUserId = created?.id || created?.user?.id || null;
+          } catch {
+            const signed = await sbAuthRequest('signup', {
+              method: 'POST',
+              body: {
+                email: authEmail,
+                password: cleanPassword,
+                data: {
+                  full_name: cleanName,
+                  whatsapp_number: cleanPhone,
+                  customer_id: custRow.id,
+                  membership_level: custRow.segment || 'New',
+                },
+              },
+            }).catch(() => null);
+            authUserId = signed?.user?.id || null;
+          }
+        }
+      }
+
+      await ensureProfileForCustomer(custRow, authUserId, custRow.email || '', {
         full_name: custRow.name,
         whatsapp_number: custRow.phone,
         membership_level: custRow.segment || 'New',

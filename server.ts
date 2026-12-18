@@ -228,6 +228,7 @@ app.post('/api/public/register', async (req, res) => {
       birthday?: string;
       gender?: string;
       favoriteCategory?: string;
+      password?: string;
       whatsappOptIn?: boolean;
       privacyAccepted?: boolean;
       registrationSource?: string;
@@ -240,6 +241,7 @@ app.post('/api/public/register', async (req, res) => {
       birthday: body.birthday ? String(body.birthday) : undefined,
       gender: body.gender ? String(body.gender) : undefined,
       favoriteCategory: body.favoriteCategory ? String(body.favoriteCategory) : undefined,
+      password: body.password ? String(body.password) : undefined,
       whatsappOptIn: body.whatsappOptIn !== false,
       privacyAccepted: body.privacyAccepted !== false,
       registrationSource: body.registrationSource ? String(body.registrationSource) : 'website_registration',
