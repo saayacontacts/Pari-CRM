@@ -15,6 +15,7 @@ interface RegisterPageProps {
     profile?: import('../types.ts').CustomerProfile;
   }) => void;
   onGoLogin?: () => void;
+  hideForm?: boolean;
 }
 
 const GENDERS = [
@@ -24,7 +25,7 @@ const GENDERS = [
   'Prefer not to say',
 ];
 
-export function RegisterPage({ lang, onRegistered, onGoLogin }: RegisterPageProps) {
+export function RegisterPage({ lang, onRegistered, onGoLogin, hideForm = false }: RegisterPageProps) {
   const t = getCopy(lang);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -86,9 +87,19 @@ export function RegisterPage({ lang, onRegistered, onGoLogin }: RegisterPageProp
   return (
     <section className="py-8 md:py-14 bg-[#FFFCFA]">
       <div className="max-w-6xl mx-auto px-4 md:px-7">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+        <div
+          className={
+            hideForm
+              ? 'max-w-2xl mx-auto'
+              : 'grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch'
+          }
+        >
           {/* Left Editorial Store Info */}
-          <div className="lg:col-span-5 flex flex-col justify-between bg-[#FFF3F7] border border-[#F3CDDB] rounded-2xl p-6 md:p-8">
+          <div
+            className={`${
+              hideForm ? '' : 'lg:col-span-5 '
+            }flex flex-col justify-between bg-[#FFF3F7] border border-[#F3CDDB] rounded-2xl p-6 md:p-8`}
+          >
             <div>
               <p className="text-xs font-semibold text-[#C2185B] mb-2">
                 PARI COLLECTION · {t.offlineOnlyLabel}
@@ -125,6 +136,7 @@ export function RegisterPage({ lang, onRegistered, onGoLogin }: RegisterPageProp
           </div>
 
           {/* Right Form Card */}
+          {!hideForm && (
           <div className="lg:col-span-7 bg-white border border-[#1F1419]/10 rounded-2xl p-6 md:p-8 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F1419]/10 pb-4 mb-5">
               <div>
@@ -358,6 +370,7 @@ export function RegisterPage({ lang, onRegistered, onGoLogin }: RegisterPageProp
               )}
             </form>
           </div>
+          )}
         </div>
       </div>
     </section>

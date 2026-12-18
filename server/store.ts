@@ -245,7 +245,7 @@ export function pickWeightedReward(): RewardTier {
 }
 
 function createInitialDatabase(): CrmDatabase {
-  const shopWhatsApp = (process.env.WHATSAPP_SHOP_NUMBER || '919876543210').replace(/\D/g, '') || '919876543210';
+  const shopWhatsApp = (process.env.WHATSAPP_SHOP_NUMBER || '918574171107').replace(/\D/g, '') || '918574171107';
   const ym = getKolkataParts().yearMonth;
 
   const customers: Customer[] = [
@@ -614,8 +614,8 @@ function createInitialDatabase(): CrmDatabase {
       whatsappShopNumber: shopWhatsApp,
       contactNumber: '',
       businessEmail: '',
-      storeAddress: 'Shop 14, Heritage Arcade, MI Road, Jaipur · Open 11 AM – 9 PM',
-      openingHours: '11:00 AM – 9:00 PM (All Days)',
+      storeAddress: 'Pari Collection Shop, Lateef Market, Nai Bazar, Khairabad (261131), District Sitapur (UP) INDIA.',
+      openingHours: '09 AM to 08 PM',
       footerLogoUrl: '',
       footerDescription:
         "Discover beautiful women's fashion at Pari Collection. Explore elegant collections, exciting promotional offers and exclusive customer rewards. Visit our store and make every occasion special.",
@@ -725,7 +725,7 @@ function migrateLegacyIdsIfNeeded(db: CrmDatabase): boolean {
     dirty = true;
   }
   if (db.settings.openingHours === undefined) {
-    db.settings.openingHours = '11:00 AM – 9:00 PM (All Days)';
+    db.settings.openingHours = '09 AM to 08 PM';
     dirty = true;
   }
   if (db.settings.footerLogoUrl === undefined) {
@@ -918,8 +918,10 @@ export function authenticateAdminPassword(
         ? { token: createSessionToken('Super Admin', 'super_admin'), actor: 'Super Admin', role: 'super_admin' }
         : null;
     }
-    if (db.superAdminPasswordHash && verifyPasswordHash(password, db.superAdminPasswordHash)) {
-      return { token: createSessionToken('Super Admin', 'super_admin'), actor: 'Super Admin', role: 'super_admin' };
+    if (db.superAdminPasswordHash) {
+      return verifyPasswordHash(password, db.superAdminPasswordHash)
+        ? { token: createSessionToken('Super Admin', 'super_admin'), actor: 'Super Admin', role: 'super_admin' }
+        : null;
     }
     if (db.adminPasswordHash && verifyPasswordHash(password, db.adminPasswordHash)) {
       return { token: createSessionToken('Super Admin', 'super_admin'), actor: 'Super Admin', role: 'super_admin' };
@@ -1070,7 +1072,7 @@ export function getPublicConfig(): PublicConfig {
     whatsappShopNumber: db.settings.whatsappShopNumber,
     contactNumber: db.settings.contactNumber || '',
     businessEmail: db.settings.businessEmail || '',
-    openingHours: db.settings.openingHours || '11:00 AM – 9:00 PM (All Days)',
+    openingHours: db.settings.openingHours || '09 AM to 08 PM',
     footerLogoUrl: db.settings.footerLogoUrl || '',
     footerDescription:
       db.settings.footerDescription ||

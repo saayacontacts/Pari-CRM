@@ -21,7 +21,7 @@ export function SuccessPage({
   onOpenScratch,
 }: SuccessPageProps) {
   const t = getCopy(lang);
-  const cleanShopNum = whatsappShopNumber.replace(/\D/g, '') || '919876543210';
+  const cleanShopNum = whatsappShopNumber.replace(/\D/g, '') || '918574171107';
   const waGreeting = encodeURIComponent(
     `Namaste PARI COLLECTION! I just joined the Prime Membership (Member ID: ${customer.id}, Name: ${customer.name}). Excited to visit the store!`
   );

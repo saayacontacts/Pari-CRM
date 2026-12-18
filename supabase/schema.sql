@@ -76,11 +76,11 @@ CREATE TABLE IF NOT EXISTS public.store_settings (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   shop_name TEXT NOT NULL DEFAULT 'PARI COLLECTION',
   shop_tagline TEXT NOT NULL DEFAULT 'Your Style, Your Elegance.',
-  whatsapp_shop_number TEXT NOT NULL DEFAULT '919876543210',
+  whatsapp_shop_number TEXT NOT NULL DEFAULT '918574171107',
   contact_number TEXT NOT NULL DEFAULT '',
   business_email TEXT NOT NULL DEFAULT '',
-  store_address TEXT NOT NULL DEFAULT 'Shop 14, Heritage Arcade, MI Road, Jaipur',
-  opening_hours TEXT NOT NULL DEFAULT '11:00 AM – 9:00 PM (All Days)',
+  store_address TEXT NOT NULL DEFAULT 'Pari Collection Shop, Lateef Market, Nai Bazar, Khairabad (261131), District Sitapur (UP) INDIA.',
+  opening_hours TEXT NOT NULL DEFAULT '09 AM to 08 PM',
   footer_logo_url TEXT NOT NULL DEFAULT '',
   footer_description TEXT NOT NULL DEFAULT 'Discover beautiful women''s fashion at Pari Collection. Explore elegant collections, exciting promotional offers and exclusive customer rewards. Visit our store and make every occasion special.',
   facebook_url TEXT NOT NULL DEFAULT '',
@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS public.store_settings (
 ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS shop_tagline TEXT NOT NULL DEFAULT 'Your Style, Your Elegance.';
 ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS contact_number TEXT NOT NULL DEFAULT '';
 ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS business_email TEXT NOT NULL DEFAULT '';
-ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS opening_hours TEXT NOT NULL DEFAULT '11:00 AM – 9:00 PM (All Days)';
+ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS opening_hours TEXT NOT NULL DEFAULT '09 AM to 08 PM';
 ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS footer_logo_url TEXT NOT NULL DEFAULT '';
 ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS footer_description TEXT NOT NULL DEFAULT 'Discover beautiful women''s fashion at Pari Collection. Explore elegant collections, exciting promotional offers and exclusive customer rewards. Visit our store and make every occasion special.';
 ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS facebook_url TEXT NOT NULL DEFAULT '';
@@ -194,13 +194,14 @@ $$;
 -- ============================================================================
 -- Initial Store Seed Data (Idempotent)
 -- ============================================================================
-INSERT INTO public.store_settings (id, shop_name, shop_tagline, whatsapp_shop_number, store_address, default_expiry_days, scratch_threshold)
+INSERT INTO public.store_settings (id, shop_name, shop_tagline, whatsapp_shop_number, store_address, opening_hours, default_expiry_days, scratch_threshold)
 VALUES (
   1,
   'PARI COLLECTION',
   'Women''s Ethnic, Bridal & Festive Wear Store',
-  '919876543210',
-  'Shop 14, Heritage Arcade, MI Road, Jaipur · Open 11 AM – 9 PM',
+  '918574171107',
+  'Pari Collection Shop, Lateef Market, Nai Bazar, Khairabad (261131), District Sitapur (UP) INDIA.',
+  '09 AM to 08 PM',
   14,
   40
 )

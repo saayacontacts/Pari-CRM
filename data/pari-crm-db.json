@@ -1,17 +1,17 @@
 {
-  "adminPasswordHash": null,
+  "adminPasswordHash": "39ca235820d122fcac4e0bda59b70589:65a013dc672e93dfd758c37f40bb0cb4c1df64fb0a70bdb1138dd0307eb337814b18204c94c06c8512885295a16a2827e651924951b2823023117a3010372371",
   "settings": {
     "shopName": "PARI COLLECTION",
     "shopTagline": "Women's Ethnic, Bridal & Festive Wear Boutique",
-    "whatsappShopNumber": "919876543210",
-    "storeAddress": "Shop 14, Heritage Arcade, MI Road, Jaipur · Open 11 AM – 9 PM",
+    "whatsappShopNumber": "918574171107",
+    "storeAddress": "Pari Collection Shop, Lateef Market, Nai Bazar, Khairabad (261131), District Sitapur (UP) INDIA.",
     "defaultExpiryDays": 14,
     "scratchThreshold": 40,
     "gasConfigured": false,
     "databaseMode": "local-json",
     "contactNumber": "",
     "businessEmail": "",
-    "openingHours": "11:00 AM – 9:00 PM (All Days)",
+    "openingHours": "09 AM to 08 PM",
     "footerLogoUrl": "",
     "footerDescription": "Discover beautiful women's fashion at Pari Collection. Explore elegant collections, exciting promotional offers and exclusive customer rewards. Visit our store and make every occasion special.",
     "facebookUrl": "",
@@ -433,5 +433,7 @@
   },
   "scratchCardSequences": {},
   "scratchRedemptions": [],
-  "newsletterSubscribers": []
+  "newsletterSubscribers": [],
+  "superAdminPasswordHash": "c70291b2cd929d44a1ddf09819a4108c:97877b3e87bfb1960d05a815cecc8347cc079ffabff54f6816cdfe6e32e119c8c040e03a393fed8175ab6d6b566ec61f164257722ba350ad319d388b7f3d6859",
+  "cashierPasswordHash": "fb4c1a9fc4d75f96e55d5dd6c7a65e09:d512907a16d9f5583b9d2dace81522893d2449bb2c0d7946d4be3674f636b8c129455284cad3263241dfcef1b28029d407e5088e150846c7c1598e4d7b1bd0c8"
 }

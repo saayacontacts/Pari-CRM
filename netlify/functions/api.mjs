@@ -725,11 +725,11 @@ function mapSettings(r) {
     shopName: r?.shop_name || 'PARI COLLECTION',
     shopTagline: r?.shop_tagline || 'Your Style, Your Elegance.',
     whatsappShopNumber:
-      r?.whatsapp_shop_number || (process.env.WHATSAPP_SHOP_NUMBER || '919876543210').replace(/\D/g, ''),
+      r?.whatsapp_shop_number || (process.env.WHATSAPP_SHOP_NUMBER || '918574171107').replace(/\D/g, ''),
     contactNumber: r?.contact_number || '',
     businessEmail: r?.business_email || '',
-    storeAddress: r?.store_address || 'Shop 14, Heritage Arcade, MI Road, Jaipur · Open 11 AM – 9 PM',
-    openingHours: r?.opening_hours || '11:00 AM – 9:00 PM (All Days)',
+    storeAddress: r?.store_address || 'Pari Collection Shop, Lateef Market, Nai Bazar, Khairabad (261131), District Sitapur (UP) INDIA.',
+    openingHours: r?.opening_hours || '09 AM to 08 PM',
     footerLogoUrl: r?.footer_logo_url || '',
     footerDescription:
       r?.footer_description ||
@@ -925,7 +925,7 @@ export async function handler(event) {
         ok: true,
         mode: getSupabaseConfig() ? 'supabase' : 'unconfigured',
         shopName: 'PARI COLLECTION',
-        whatsappShopNumber: (process.env.WHATSAPP_SHOP_NUMBER || '919876543210').replace(/\D/g, ''),
+        whatsappShopNumber: (process.env.WHATSAPP_SHOP_NUMBER || '918574171107').replace(/\D/g, ''),
       });
     }
 

@@ -427,6 +427,7 @@ export default function App() {
                     lang={lang}
                     onRegistered={handleRegistered}
                     onGoLogin={() => navigate(ROUTES.LOGIN)}
+                    hideForm
                   />
                 </>
               )
