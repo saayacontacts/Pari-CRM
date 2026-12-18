@@ -132,12 +132,83 @@ function todayISO(offsetDays = 0) {
   return getKolkataDateParts(new Date(Date.now() + offsetDays * 86400000)).isoDate;
 }
 
+function isSchemaCacheMissingError(err) {
+  const msg = err instanceof Error ? err.message : String(err || '');
+  return /schema cache|PGRST20\d|Could not find the (table|function|column)|does not exist/i.test(msg);
+}
+
+function stripKeys(obj, keysToStrip) {
+  const clone = { ...obj };
+  for (const k of keysToStrip) {
+    delete clone[k];
+  }
+  return clone;
+}
+
+const CUSTOMER_EXTENDED_COLS = ['email', 'whatsapp_verified', 'is_blocked'];
+const COUPON_EXTENDED_COLS = [
+  'id',
+  'coupon_code',
+  'title',
+  'discount_type',
+  'discount_value',
+  'minimum_purchase',
+  'maximum_discount',
+  'issue_date',
+  'status',
+  'terms',
+];
+const PURCHASE_EXTENDED_COLS = [
+  'invoice_number',
+  'purchase_amount',
+  'final_amount',
+  'discount_amount',
+  'rewards_earned',
+];
+const CAMPAIGN_EXTENDED_COLS = [
+  'title',
+  'description',
+  'category',
+  'discount_type',
+  'discount_value',
+  'minimum_purchase',
+  'maximum_discount',
+  'start_date',
+  'expiry_date',
+  'status',
+  'allow_duplicate_claim',
+  'target_segment',
+];
+
 async function generateCustomerId() {
-  return sbRequest('rpc/generate_pari_customer_id', { method: 'POST', body: {} });
+  try {
+    return await sbRequest('rpc/generate_pari_customer_id', { method: 'POST', body: {} });
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    const { year, month } = getKolkataDateParts();
+    const ym = `${year}${month}`;
+    const rows = await sbRequestSafe(
+      `customers?select=id&id=like.${encodeURIComponent(`PARI-${ym}-*`)}&order=id.desc&limit=50`,
+      []
+    );
+    let maxNum = 0;
+    const re = new RegExp(`^PARI-${ym}-(\\d{6})$`);
+    for (const r of rows) {
+      const m = re.exec(r.id || '');
+      if (m) maxNum = Math.max(maxNum, Number(m[1]));
+    }
+    return `PARI-${ym}-${String(maxNum + 1).padStart(6, '0')}`;
+  }
 }
 
 async function generateScratchCardCode() {
-  return sbRequest('rpc/generate_pari_scratch_card_code', { method: 'POST', body: {} });
+  try {
+    return await sbRequest('rpc/generate_pari_scratch_card_code', { method: 'POST', body: {} });
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    const { year, month } = getKolkataDateParts();
+    return `PARISC-${year}${month}-${crypto.randomInt(100000, 999999)}`;
+  }
 }
 
 function getSupabaseConfig() {
@@ -190,6 +261,117 @@ async function sbRequest(pathWithQuery, options = {}) {
     throw new Error(parsed?.message || `Supabase error (${res.status})`);
   }
   return parsed;
+}
+
+async function sbRequestSafe(pathWithQuery, fallback, options = {}) {
+  try {
+    return await sbRequest(pathWithQuery, options);
+  } catch (err) {
+    if (isSchemaCacheMissingError(err)) return fallback;
+    throw err;
+  }
+}
+
+async function insertCustomerSafe(body) {
+  try {
+    return await sbRequest('customers', { method: 'POST', prefer: 'return=representation', body });
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    return sbRequest('customers', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body: stripKeys(body, CUSTOMER_EXTENDED_COLS),
+    });
+  }
+}
+
+async function patchCustomerSafe(filterQuery, patch) {
+  if (Object.keys(patch).length === 0) return [];
+  try {
+    return await sbRequest(filterQuery, { method: 'PATCH', prefer: 'return=representation', body: patch });
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    const stripped = stripKeys(patch, CUSTOMER_EXTENDED_COLS);
+    if (Object.keys(stripped).length === 0) return [];
+    return sbRequest(filterQuery, { method: 'PATCH', prefer: 'return=representation', body: stripped });
+  }
+}
+
+async function findCustomerByEmailSafe(email) {
+  if (!email) return undefined;
+  const rows = await sbRequestSafe(`customers?email=eq.${encodeURIComponent(email)}&limit=1`, []);
+  return rows[0];
+}
+
+async function fetchActiveCustomersSafe() {
+  try {
+    return await sbRequest('customers?is_blocked=eq.false&order=created_at.desc');
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    return sbRequest('customers?order=created_at.desc');
+  }
+}
+
+async function insertCouponSafe(body) {
+  try {
+    return await sbRequest('coupons', { method: 'POST', prefer: 'return=representation', body });
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    const fallbackBody = Array.isArray(body)
+      ? body.map((r) => stripKeys(r, COUPON_EXTENDED_COLS))
+      : stripKeys(body, COUPON_EXTENDED_COLS);
+    return sbRequest('coupons', { method: 'POST', prefer: 'return=representation', body: fallbackBody });
+  }
+}
+
+async function patchCouponSafe(filterQuery, patch) {
+  try {
+    return await sbRequest(filterQuery, { method: 'PATCH', prefer: 'return=representation', body: patch });
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    const stripped = stripKeys(patch, COUPON_EXTENDED_COLS);
+    if (Object.keys(stripped).length === 0) return [];
+    return sbRequest(filterQuery, { method: 'PATCH', prefer: 'return=representation', body: stripped });
+  }
+}
+
+async function insertPurchaseSafe(body) {
+  try {
+    return await sbRequest('purchases', { method: 'POST', prefer: 'return=representation', body });
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    return sbRequest('purchases', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body: stripKeys(body, PURCHASE_EXTENDED_COLS),
+    });
+  }
+}
+
+async function insertCampaignSafe(body) {
+  try {
+    return await sbRequest('campaigns', { method: 'POST', prefer: 'return=representation', body });
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    return sbRequest('campaigns', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body: stripKeys(body, CAMPAIGN_EXTENDED_COLS),
+    });
+  }
+}
+
+async function patchCampaignSafe(filterQuery, patch) {
+  try {
+    return await sbRequest(filterQuery, { method: 'PATCH', prefer: 'return=representation', body: patch });
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    return sbRequest(filterQuery, {
+      method: 'PATCH',
+      prefer: 'return=representation',
+      body: stripKeys(patch, CAMPAIGN_EXTENDED_COLS),
+    });
+  }
 }
 
 async function sbAuthRequest(pathWithQuery, options = {}) {
@@ -545,34 +727,56 @@ async function pushNotification(customerId, title, message, category) {
   }).catch(() => undefined);
 }
 
-async function ensureProfileForCustomer(customer, authUserId, email) {
-  const existing = await sbRequest(`profiles?customer_id=eq.${encodeURIComponent(customer.id)}&limit=1`);
-  if (existing[0]) {
-    if (authUserId && !existing[0].auth_user_id) {
-      const patched = await sbRequest(`profiles?id=eq.${encodeURIComponent(existing[0].id)}`, {
-        method: 'PATCH',
-        prefer: 'return=representation',
-        body: { auth_user_id: authUserId, email: email || existing[0].email },
-      });
-      return patched[0];
+function buildSyntheticProfileRow(customer, authUserId, email, meta) {
+  return {
+    id: customer.id,
+    auth_user_id: authUserId,
+    customer_id: customer.id,
+    full_name: customer.name || meta?.full_name || meta?.name || 'Prime Member',
+    whatsapp_number: customer.phone || meta?.whatsapp_number || '',
+    email: email || customer.email || '',
+    membership_level: meta?.membership_level || customer.segment || 'New',
+    is_blocked: Boolean(customer.is_blocked),
+    whatsapp_verified: customer.whatsapp_verified !== false,
+    created_at: customer.created_at || new Date().toISOString(),
+  };
+}
+
+async function ensureProfileForCustomer(customer, authUserId, email, meta) {
+  try {
+    const existing = await sbRequest(`profiles?customer_id=eq.${encodeURIComponent(customer.id)}&limit=1`);
+    if (existing[0]) {
+      if (authUserId && !existing[0].auth_user_id) {
+        const patched = await sbRequest(`profiles?id=eq.${encodeURIComponent(existing[0].id)}`, {
+          method: 'PATCH',
+          prefer: 'return=representation',
+          body: { auth_user_id: authUserId, email: email || existing[0].email },
+        });
+        return patched[0] || existing[0];
+      }
+      return existing[0];
     }
-    return existing[0];
+    const inserted = await sbRequest('profiles', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body: {
+        auth_user_id: authUserId,
+        customer_id: customer.id,
+        full_name: customer.name,
+        whatsapp_number: customer.phone,
+        email: email || customer.email || '',
+        membership_level: customer.segment || 'New',
+        is_blocked: Boolean(customer.is_blocked),
+        whatsapp_verified: true,
+      },
+    });
+    return inserted[0] || buildSyntheticProfileRow(customer, authUserId, email, meta);
+  } catch (err) {
+    if (isSchemaCacheMissingError(err)) {
+      return buildSyntheticProfileRow(customer, authUserId, email, meta);
+    }
+    throw err;
   }
-  const inserted = await sbRequest('profiles', {
-    method: 'POST',
-    prefer: 'return=representation',
-    body: {
-      auth_user_id: authUserId,
-      customer_id: customer.id,
-      full_name: customer.name,
-      whatsapp_number: customer.phone,
-      email: email || customer.email || '',
-      membership_level: customer.segment || 'New',
-      is_blocked: Boolean(customer.is_blocked),
-      whatsapp_verified: true,
-    },
-  });
-  return inserted[0];
 }
 
 async function resolveCustomerFromBearer(authHeader) {
@@ -581,43 +785,47 @@ async function resolveCustomerFromBearer(authHeader) {
   }
   const token = authHeader.slice(7).trim();
   const user = await sbAuthRequest('user', { userBearerToken: token });
-  const profiles = await sbRequest(`profiles?auth_user_id=eq.${encodeURIComponent(user.id)}&limit=1`);
+  const profiles = await sbRequestSafe(`profiles?auth_user_id=eq.${encodeURIComponent(user.id)}&limit=1`, []);
   let profileRow = profiles[0];
   let custRow;
 
   if (!profileRow) {
-    const userEmail = (user.email || '').trim().toLowerCase();
+    const rawUserEmail = (user.email || '').trim().toLowerCase();
+    const userEmail = rawUserEmail.endsWith('@member.paricollection.local')
+      ? (user.user_metadata?.email || '').trim().toLowerCase()
+      : rawUserEmail;
+    const metaCustId = (user.user_metadata?.customer_id || '').trim();
     const metaPhone = (user.user_metadata?.whatsapp_number || '').replace(/\D/g, '');
-    if (userEmail) {
-      const byEmail = await sbRequest(`customers?email=eq.${encodeURIComponent(userEmail)}&limit=1`);
-      custRow = byEmail[0];
+
+    if (metaCustId) {
+      const byCustId = await sbRequestSafe(`customers?id=eq.${encodeURIComponent(metaCustId)}&limit=1`, []);
+      custRow = byCustId[0];
+    }
+    if (!custRow && userEmail) {
+      custRow = await findCustomerByEmailSafe(userEmail);
     }
     if (!custRow && /^[6-9]\d{9}$/.test(metaPhone)) {
-      const byPhone = await sbRequest(`customers?phone=eq.${encodeURIComponent(metaPhone)}&limit=1`);
+      const byPhone = await sbRequestSafe(`customers?phone=eq.${encodeURIComponent(metaPhone)}&limit=1`, []);
       custRow = byPhone[0];
     }
     if (!custRow) {
-      const newCustomerId = await generateCustomerId();
+      const newCustomerId = metaCustId || (await generateCustomerId());
       const tempPhone = /^[6-9]\d{9}$/.test(metaPhone) ? metaPhone : `9${Date.now().toString().slice(-9)}`;
-      const created = await sbRequest('customers', {
-        method: 'POST',
-        prefer: 'return=representation',
-        body: {
-          id: newCustomerId,
-          name: user.user_metadata?.full_name || user.user_metadata?.name || 'Prime Member',
-          phone: tempPhone,
-          email: userEmail,
-          favorite_category: 'Female',
-          whatsapp_opt_in: true,
-          whatsapp_verified: false,
-          segment: 'New',
-        },
+      const created = await insertCustomerSafe({
+        id: newCustomerId,
+        name: user.user_metadata?.full_name || user.user_metadata?.name || 'Prime Member',
+        phone: tempPhone,
+        email: userEmail,
+        favorite_category: 'Female',
+        whatsapp_opt_in: true,
+        whatsapp_verified: false,
+        segment: 'New',
       });
       custRow = created[0];
     }
-    profileRow = await ensureProfileForCustomer(custRow, user.id, userEmail);
+    profileRow = await ensureProfileForCustomer(custRow, user.id, userEmail, user.user_metadata);
   } else {
-    const custs = await sbRequest(`customers?id=eq.${encodeURIComponent(profileRow.customer_id)}&limit=1`);
+    const custs = await sbRequestSafe(`customers?id=eq.${encodeURIComponent(profileRow.customer_id)}&limit=1`, []);
     custRow = custs[0];
   }
 
@@ -645,9 +853,9 @@ export async function handler(event) {
 
     if (route === '/public/config' && method === 'GET') {
       const [settingsRows, campaigns, customers] = await Promise.all([
-        sbRequest('store_settings?id=eq.1&limit=1'),
-        sbRequest('campaigns?active=eq.true&order=created_at.desc'),
-        sbRequest('customers?select=id'),
+        sbRequestSafe('store_settings?id=eq.1&limit=1', []),
+        sbRequestSafe('campaigns?active=eq.true&order=created_at.desc', []),
+        sbRequestSafe('customers?select=id', []),
       ]);
       const s = mapSettings(settingsRows[0]);
       const today = todayISO(0);
@@ -783,31 +991,23 @@ export async function handler(event) {
       let custRow = existing[0];
       const isReturning = Boolean(custRow);
       if (custRow) {
-        const updated = await sbRequest(`customers?id=eq.${encodeURIComponent(custRow.id)}`, {
-          method: 'PATCH',
-          prefer: 'return=representation',
-          body: {
-            name: cleanName,
-            whatsapp_opt_in: body.whatsappOptIn !== false,
-            last_visit_at: new Date().toISOString(),
-          },
+        const updated = await patchCustomerSafe(`customers?id=eq.${encodeURIComponent(custRow.id)}`, {
+          name: cleanName,
+          whatsapp_opt_in: body.whatsappOptIn !== false,
+          last_visit_at: new Date().toISOString(),
         });
-        custRow = updated[0];
+        custRow = updated[0] || custRow;
       } else {
         const newCustomerId = await generateCustomerId();
-        const inserted = await sbRequest('customers', {
-          method: 'POST',
-          prefer: 'return=representation',
-          body: {
-            id: newCustomerId,
-            name: cleanName,
-            phone: cleanPhone,
-            city: String(body.city || '').trim(),
-            birthday: String(body.birthday || '').trim(),
-            favorite_category: String(body.favoriteCategory || 'Female').trim(),
-            whatsapp_opt_in: body.whatsappOptIn !== false,
-            segment: 'New',
-          },
+        const inserted = await insertCustomerSafe({
+          id: newCustomerId,
+          name: cleanName,
+          phone: cleanPhone,
+          city: String(body.city || '').trim(),
+          birthday: String(body.birthday || '').trim(),
+          favorite_category: String(body.favoriteCategory || 'Female').trim(),
+          whatsapp_opt_in: body.whatsappOptIn !== false,
+          segment: 'New',
         });
         custRow = inserted[0];
       }
@@ -822,32 +1022,28 @@ export async function handler(event) {
 
       const reward = pickWeightedReward();
       const code = `PARI-${crypto.randomInt(100000, 999999)}`;
-      const created = await sbRequest('coupons', {
-        method: 'POST',
-        prefer: 'return=representation',
-        body: {
-          code,
-          coupon_code: code,
-          customer_id: custRow.id,
-          customer_name: custRow.name,
-          customer_phone: custRow.phone,
-          reward_id: reward.id,
-          reward_title: reward.title,
-          title: reward.title,
-          short_label: reward.shortLabel,
-          discount_type: reward.discountType || 'flat',
-          discount_value: reward.discountValue ?? 100,
-          min_spend: reward.minSpend,
-          minimum_purchase: reward.minSpend,
-          maximum_discount: reward.maxDiscount ?? 150,
-          issued_at: today,
-          issue_date: today,
-          expiry_date: todayISO(14),
-          status: 'Active',
-          scratched: false,
-          redeemed: false,
-          campaign_id: 'CMP-QR-CLUB',
-        },
+      const created = await insertCouponSafe({
+        code,
+        coupon_code: code,
+        customer_id: custRow.id,
+        customer_name: custRow.name,
+        customer_phone: custRow.phone,
+        reward_id: reward.id,
+        reward_title: reward.title,
+        title: reward.title,
+        short_label: reward.shortLabel,
+        discount_type: reward.discountType || 'flat',
+        discount_value: reward.discountValue ?? 100,
+        min_spend: reward.minSpend,
+        minimum_purchase: reward.minSpend,
+        maximum_discount: reward.maxDiscount ?? 150,
+        issued_at: today,
+        issue_date: today,
+        expiry_date: todayISO(14),
+        status: 'Active',
+        scratched: false,
+        redeemed: false,
+        campaign_id: 'CMP-QR-CLUB',
       });
       return jsonResponse(201, { customer: mapCustomer(custRow), coupon: mapCoupon(created[0]), isReturning });
     }
@@ -856,7 +1052,7 @@ export async function handler(event) {
       const code = decodeURIComponent(route.replace('/public/card/', '')).trim().toUpperCase();
       const [rows, settingsRows] = await Promise.all([
         sbRequest(`coupons?code=eq.${encodeURIComponent(code)}&limit=1`),
-        sbRequest('store_settings?id=eq.1&limit=1'),
+        sbRequestSafe('store_settings?id=eq.1&limit=1', []),
       ]);
       if (!rows[0]) return jsonResponse(404, { error: 'Scratch card coupon not found.' });
       return jsonResponse(200, { coupon: mapCoupon(rows[0]), settings: mapSettings(settingsRows[0]) });
@@ -908,12 +1104,16 @@ export async function handler(event) {
       }
 
       const authEmail = cleanEmail || `${cleanPhone}@member.paricollection.local`;
-      const existingProf = await sbRequest(`profiles?whatsapp_number=eq.${encodeURIComponent(cleanPhone)}&limit=1`);
+      const existingProf = await sbRequestSafe(
+        `profiles?whatsapp_number=eq.${encodeURIComponent(cleanPhone)}&limit=1`,
+        []
+      );
       if (existingProf[0]?.auth_user_id) {
         return jsonResponse(400, { error: 'An account with this WhatsApp number already exists. Please sign in.' });
       }
 
       let authUserId = null;
+      let accessToken = '';
       try {
         const createdUser = await sbAuthRequest('admin/users', {
           method: 'POST',
@@ -925,16 +1125,27 @@ export async function handler(event) {
           },
         });
         authUserId = createdUser.id || createdUser.user?.id || null;
-      } catch {
-        const signed = await sbAuthRequest('signup', {
-          method: 'POST',
-          body: {
-            email: authEmail,
-            password,
-            data: { full_name: fullName, whatsapp_number: cleanPhone },
-          },
-        });
-        authUserId = signed.user?.id || null;
+      } catch (adminErr) {
+        try {
+          const signed = await sbAuthRequest('signup', {
+            method: 'POST',
+            body: {
+              email: authEmail,
+              password,
+              data: { full_name: fullName, whatsapp_number: cleanPhone },
+            },
+          });
+          authUserId = signed.user?.id || null;
+          accessToken = signed.access_token || signed.session?.access_token || '';
+        } catch (signupErr) {
+          const msg = signupErr instanceof Error ? signupErr.message : String(adminErr);
+          if (/already registered|already exists/i.test(msg)) {
+            return jsonResponse(400, {
+              error: 'An account with this email or WhatsApp number already exists. Please sign in.',
+            });
+          }
+          throw signupErr;
+        }
       }
 
       const existingCust = await sbRequest(`customers?phone=eq.${encodeURIComponent(cleanPhone)}&limit=1`);
@@ -943,35 +1154,69 @@ export async function handler(event) {
         if (custRow.is_blocked) {
           return jsonResponse(403, { error: 'This account has been deactivated. Contact store support.' });
         }
-        const patched = await sbRequest(`customers?id=eq.${encodeURIComponent(custRow.id)}`, {
-          method: 'PATCH',
-          prefer: 'return=representation',
-          body: { name: fullName, email: cleanEmail || custRow.email || '' },
+        const patched = await patchCustomerSafe(`customers?id=eq.${encodeURIComponent(custRow.id)}`, {
+          name: fullName,
+          email: cleanEmail || custRow.email || '',
         });
-        custRow = patched[0];
+        custRow = patched[0] || { ...custRow, name: fullName, email: cleanEmail || custRow.email || '' };
       } else {
         const newCustomerId = await generateCustomerId();
-        const inserted = await sbRequest('customers', {
-          method: 'POST',
-          prefer: 'return=representation',
-          body: {
-            id: newCustomerId,
-            name: fullName,
-            phone: cleanPhone,
-            email: cleanEmail,
-            favorite_category: 'Female',
-            whatsapp_opt_in: true,
-            whatsapp_verified: true,
-            segment: 'New',
-          },
+        const inserted = await insertCustomerSafe({
+          id: newCustomerId,
+          name: fullName,
+          phone: cleanPhone,
+          email: cleanEmail,
+          favorite_category: 'Female',
+          whatsapp_opt_in: true,
+          whatsapp_verified: true,
+          segment: 'New',
         });
         custRow = inserted[0];
       }
 
-      const profRow = await ensureProfileForCustomer(custRow, authUserId, cleanEmail);
-      const existingSc = await sbRequest(
-        `scratch_cards?customer_id=eq.${encodeURIComponent(custRow.id)}&limit=1`
-      ).catch(() => []);
+      if (!accessToken) {
+        try {
+          const tokenRes = await sbAuthRequest('token?grant_type=password', {
+            method: 'POST',
+            body: { email: authEmail, password },
+          });
+          accessToken = tokenRes.access_token;
+        } catch (tokenErr) {
+          const msg = tokenErr instanceof Error ? tokenErr.message : '';
+          if (/confirm/i.test(msg)) {
+            return jsonResponse(400, {
+              error: 'Account created! Please confirm your email from your inbox, then sign in.',
+            });
+          }
+          throw tokenErr;
+        }
+      }
+
+      if (accessToken) {
+        await sbAuthRequest('user', {
+          method: 'PUT',
+          userBearerToken: accessToken,
+          body: {
+            data: {
+              full_name: fullName,
+              whatsapp_number: cleanPhone,
+              customer_id: custRow.id,
+              membership_level: custRow.segment || 'New',
+              email: cleanEmail,
+            },
+          },
+        }).catch(() => undefined);
+      }
+
+      const profRow = await ensureProfileForCustomer(custRow, authUserId, cleanEmail, {
+        full_name: fullName,
+        whatsapp_number: cleanPhone,
+        membership_level: custRow.segment || 'New',
+      });
+      const existingSc = await sbRequestSafe(
+        `scratch_cards?customer_id=eq.${encodeURIComponent(custRow.id)}&limit=1`,
+        []
+      );
       if (!existingSc[0]) {
         const reward = pickWeightedReward();
         const code = await generateScratchCardCode();
@@ -1002,11 +1247,7 @@ export async function handler(event) {
         );
       }
 
-      const tokenRes = await sbAuthRequest('token?grant_type=password', {
-        method: 'POST',
-        body: { email: authEmail, password },
-      });
-      return jsonResponse(201, { token: tokenRes.access_token, profile: mapProfile(profRow, custRow) });
+      return jsonResponse(201, { token: accessToken, profile: mapProfile(profRow, custRow) });
     }
 
     if (route === '/customer/auth/login' && method === 'POST') {
@@ -1017,8 +1258,11 @@ export async function handler(event) {
         if (!/^[6-9]\d{9}$/.test(digits)) {
           return jsonResponse(400, { error: 'Enter a valid email address or 10-digit WhatsApp number.' });
         }
-        const profs = await sbRequest(`profiles?whatsapp_number=eq.${encodeURIComponent(digits)}&limit=1`);
-        email = profs[0]?.email?.trim() || `${digits}@member.paricollection.local`;
+        const profs = await sbRequestSafe(`profiles?whatsapp_number=eq.${encodeURIComponent(digits)}&limit=1`, []);
+        const custs = !profs[0]
+          ? await sbRequestSafe(`customers?phone=eq.${encodeURIComponent(digits)}&limit=1`, [])
+          : [];
+        email = profs[0]?.email?.trim() || custs[0]?.email?.trim() || `${digits}@member.paricollection.local`;
       }
       const tokenRes = await sbAuthRequest('token?grant_type=password', {
         method: 'POST',
@@ -1069,12 +1313,12 @@ export async function handler(event) {
       const soonDate = todayISO(3);
       const [couponRows, scratchRows, purchaseRows, campaignRows, notificationRows, settingsRows] =
         await Promise.all([
-          sbRequest(`coupons?customer_id=eq.${encodeURIComponent(profile.customerId)}&order=created_at.desc`),
-          sbRequest(`scratch_cards?customer_id=eq.${encodeURIComponent(profile.customerId)}&order=issued_at.desc`).catch(() => []),
-          sbRequest(`purchases?customer_id=eq.${encodeURIComponent(profile.customerId)}&order=created_at.desc`),
-          sbRequest('campaigns?active=eq.true&order=created_at.desc'),
-          sbRequest(`notifications?customer_id=eq.${encodeURIComponent(profile.customerId)}&order=created_at.desc`).catch(() => []),
-          sbRequest('store_settings?id=eq.1&limit=1'),
+          sbRequestSafe(`coupons?customer_id=eq.${encodeURIComponent(profile.customerId)}&order=created_at.desc`, []),
+          sbRequestSafe(`scratch_cards?customer_id=eq.${encodeURIComponent(profile.customerId)}&order=issued_at.desc`, []),
+          sbRequestSafe(`purchases?customer_id=eq.${encodeURIComponent(profile.customerId)}&order=created_at.desc`, []),
+          sbRequestSafe('campaigns?active=eq.true&order=created_at.desc', []),
+          sbRequestSafe(`notifications?customer_id=eq.${encodeURIComponent(profile.customerId)}&order=created_at.desc`, []),
+          sbRequestSafe('store_settings?id=eq.1&limit=1', []),
         ]);
 
       const coupons = couponRows.map(mapCoupon);
@@ -1183,34 +1427,30 @@ export async function handler(event) {
       const reward = getRewardById(cmp.defaultRewardId);
       const code = `PARI-${crypto.randomInt(100000, 999999)}`;
       const expiry = cmp.expiryDate || todayISO(cmp.expiryDays || 14);
-      const created = await sbRequest('coupons', {
-        method: 'POST',
-        prefer: 'return=representation',
-        body: {
-          code,
-          coupon_code: code,
-          customer_id: profile.customerId,
-          customer_name: profile.fullName,
-          customer_phone: profile.whatsappNumber,
-          reward_id: reward.id,
-          reward_title: cmp.title || reward.title,
-          title: cmp.title || reward.title,
-          short_label: reward.shortLabel,
-          discount_type: cmp.discountType || reward.discountType || 'flat',
-          discount_value: cmp.discountValue ?? reward.discountValue ?? 100,
-          min_spend: cmp.minimumPurchase ?? reward.minSpend,
-          minimum_purchase: cmp.minimumPurchase ?? reward.minSpend,
-          maximum_discount: cmp.maximumDiscount ?? reward.maxDiscount ?? 150,
-          issued_at: today,
-          issue_date: today,
-          expiry_date: expiry,
-          status: 'Active',
-          terms: cmp.terms || 'Valid at Pari Collection offline store only.',
-          scratched: true,
-          scratched_at: new Date().toISOString(),
-          redeemed: false,
-          campaign_id: cmp.id,
-        },
+      const created = await insertCouponSafe({
+        code,
+        coupon_code: code,
+        customer_id: profile.customerId,
+        customer_name: profile.fullName,
+        customer_phone: profile.whatsappNumber,
+        reward_id: reward.id,
+        reward_title: cmp.title || reward.title,
+        title: cmp.title || reward.title,
+        short_label: reward.shortLabel,
+        discount_type: cmp.discountType || reward.discountType || 'flat',
+        discount_value: cmp.discountValue ?? reward.discountValue ?? 100,
+        min_spend: cmp.minimumPurchase ?? reward.minSpend,
+        minimum_purchase: cmp.minimumPurchase ?? reward.minSpend,
+        maximum_discount: cmp.maximumDiscount ?? reward.maxDiscount ?? 150,
+        issued_at: today,
+        issue_date: today,
+        expiry_date: expiry,
+        status: 'Active',
+        terms: cmp.terms || 'Valid at Pari Collection offline store only.',
+        scratched: true,
+        scratched_at: new Date().toISOString(),
+        redeemed: false,
+        campaign_id: cmp.id,
       });
       await pushNotification(
         profile.customerId,
@@ -1257,21 +1497,52 @@ export async function handler(event) {
       if (body.birthday !== undefined) custPatch.birthday = String(body.birthday).trim();
       if (body.city !== undefined) custPatch.city = String(body.city).trim();
 
+      if (token) {
+        await sbAuthRequest('user', {
+          method: 'PUT',
+          userBearerToken: token,
+          body: {
+            data: {
+              full_name: profPatch.full_name || profile.fullName,
+              whatsapp_number: profPatch.whatsapp_number || profile.whatsappNumber,
+              email: profPatch.email ?? profile.email,
+              customer_id: profile.customerId,
+              membership_level: profile.membershipLevel,
+            },
+          },
+        }).catch(() => undefined);
+      }
+
       const [updatedCust, updatedProf] = await Promise.all([
-        Object.keys(custPatch).length > 0
-          ? sbRequest(`customers?id=eq.${encodeURIComponent(profile.customerId)}`, {
-              method: 'PATCH',
-              prefer: 'return=representation',
-              body: custPatch,
-            })
-          : Promise.resolve([]),
-        sbRequest(`profiles?customer_id=eq.${encodeURIComponent(profile.customerId)}`, {
+        patchCustomerSafe(`customers?id=eq.${encodeURIComponent(profile.customerId)}`, custPatch),
+        sbRequestSafe(`profiles?customer_id=eq.${encodeURIComponent(profile.customerId)}`, [], {
           method: 'PATCH',
           prefer: 'return=representation',
           body: profPatch,
         }),
       ]);
-      return jsonResponse(200, { profile: mapProfile(updatedProf[0], updatedCust[0]) });
+      const fallbackProf = updatedProf[0] || {
+        id: profile.id,
+        auth_user_id: null,
+        customer_id: profile.customerId,
+        full_name: profPatch.full_name || profile.fullName,
+        whatsapp_number: profPatch.whatsapp_number || profile.whatsappNumber,
+        email: profPatch.email ?? profile.email,
+        membership_level: profile.membershipLevel,
+        is_blocked: profile.isBlocked,
+        whatsapp_verified: profile.whatsappVerified,
+        created_at: profile.createdAt,
+      };
+      const fallbackCust = updatedCust[0] || {
+        id: profile.customerId,
+        name: custPatch.name || profile.fullName,
+        phone: custPatch.phone || profile.whatsappNumber,
+        email: custPatch.email ?? profile.email,
+        city: custPatch.city ?? (profile.city || ''),
+        birthday: custPatch.birthday ?? (profile.birthday || ''),
+        segment: profile.membershipLevel,
+      };
+      return jsonResponse(200, { profile: mapProfile(fallbackProf, fallbackCust) });
     }
 
     if (route.startsWith('/customer/notifications/') && route.endsWith('/read') && method === 'POST') {
@@ -1281,7 +1552,7 @@ export async function handler(event) {
         id === 'ALL'
           ? `notifications?customer_id=eq.${encodeURIComponent(profile.customerId)}`
           : `notifications?id=eq.${encodeURIComponent(id)}&customer_id=eq.${encodeURIComponent(profile.customerId)}`;
-      await sbRequest(q, { method: 'PATCH', body: { is_read: true } });
+      await sbRequestSafe(q, null, { method: 'PATCH', body: { is_read: true } });
       return jsonResponse(200, { ok: true });
     }
 
@@ -1291,7 +1562,7 @@ export async function handler(event) {
     if (route === '/admin/auth/status' && method === 'GET') {
       const session = verifyToken(authHeader);
       const envPass = Boolean((process.env.ADMIN_PASSWORD || '').trim());
-      const settingsRows = await sbRequest('store_settings?id=eq.1&limit=1');
+      const settingsRows = await sbRequestSafe('store_settings?id=eq.1&limit=1', []);
       const cashierConfigured =
         Boolean((process.env.CASHIER_PASSWORD || '').trim()) || Boolean(settingsRows[0]?.cashier_password_hash);
       return jsonResponse(200, {
@@ -1324,7 +1595,7 @@ export async function handler(event) {
     if (route === '/admin/auth/login' && method === 'POST') {
       const pwd = String(body.password || '');
       const requestedRole = body.role === 'cashier' ? 'cashier' : body.role === 'super_admin' ? 'super_admin' : 'admin';
-      const roleRows = await sbRequest(`staff_roles?role=eq.${encodeURIComponent(requestedRole)}&limit=1`).catch(() => []);
+      const roleRows = await sbRequestSafe(`staff_roles?role=eq.${encodeURIComponent(requestedRole)}&limit=1`, []);
       if (roleRows[0] && !roleRows[0].active) {
         return jsonResponse(403, { error: 'This staff role has been deactivated.' });
       }
@@ -1337,7 +1608,7 @@ export async function handler(event) {
         if (roleRows[0]?.passcode_hash && verifyPasswordHash(pwd, roleRows[0].passcode_hash)) {
           return jsonResponse(200, { token: createToken(roleRows[0].display_name || 'Store Cashier', 'cashier'), actor: roleRows[0].display_name || 'Store Cashier', role: 'cashier' });
         }
-        const settingsRows = await sbRequest('store_settings?id=eq.1&limit=1');
+        const settingsRows = await sbRequestSafe('store_settings?id=eq.1&limit=1', []);
         if (settingsRows[0]?.cashier_password_hash && verifyPasswordHash(pwd, settingsRows[0].cashier_password_hash)) {
           return jsonResponse(200, { token: createToken('Store Cashier', 'cashier'), actor: 'Store Cashier', role: 'cashier' });
         }
@@ -1353,7 +1624,7 @@ export async function handler(event) {
         if (roleRows[0]?.passcode_hash && verifyPasswordHash(pwd, roleRows[0].passcode_hash)) {
           return jsonResponse(200, { token: createToken(roleRows[0].display_name || 'Super Admin', 'super_admin'), actor: roleRows[0].display_name || 'Super Admin', role: 'super_admin' });
         }
-        const settingsRows = await sbRequest('store_settings?id=eq.1&limit=1');
+        const settingsRows = await sbRequestSafe('store_settings?id=eq.1&limit=1', []);
         if (settingsRows[0]?.admin_password_hash && verifyPasswordHash(pwd, settingsRows[0].admin_password_hash)) {
           return jsonResponse(200, { token: createToken('Super Admin', 'super_admin'), actor: 'Super Admin', role: 'super_admin' });
         }
@@ -1368,7 +1639,7 @@ export async function handler(event) {
       if (roleRows[0]?.passcode_hash && verifyPasswordHash(pwd, roleRows[0].passcode_hash)) {
         return jsonResponse(200, { token: createToken(roleRows[0].display_name || 'Store Owner', 'admin'), actor: roleRows[0].display_name || 'Store Owner', role: 'admin' });
       }
-      const settingsRows = await sbRequest('store_settings?id=eq.1&limit=1');
+      const settingsRows = await sbRequestSafe('store_settings?id=eq.1&limit=1', []);
       if (!settingsRows[0]?.admin_password_hash || !verifyPasswordHash(pwd, settingsRows[0].admin_password_hash)) {
         return jsonResponse(401, { error: 'Incorrect password.' });
       }
@@ -1387,9 +1658,9 @@ export async function handler(event) {
 
     if (route === '/admin/redemptions' && method === 'GET') {
       const [redemptionRows, customerRows, settingsRows] = await Promise.all([
-        sbRequest('scratch_redemptions?order=redeemed_at.desc').catch(() => []),
-        sbRequest('customers?select=id,name').catch(() => []),
-        sbRequest('store_settings?id=eq.1&limit=1'),
+        sbRequestSafe('scratch_redemptions?order=redeemed_at.desc', []),
+        sbRequestSafe('customers?select=id,name', []),
+        sbRequestSafe('store_settings?id=eq.1&limit=1', []),
       ]);
       const custNameMap = new Map(customerRows.map((c) => [c.id, c.name]));
       return jsonResponse(200, {
@@ -1463,16 +1734,16 @@ export async function handler(event) {
     if (route === '/admin/dashboard' && method === 'GET') {
       const [customerRows, couponRows, scratchRows, redemptionRows, purchaseRows, campaignRows, notificationRows, newsletterRows, settingsRows, auditRows] =
         await Promise.all([
-          sbRequest('customers?order=created_at.desc'),
-          sbRequest('coupons?order=created_at.desc'),
-          sbRequest('scratch_cards?order=issued_at.desc').catch(() => []),
-          sbRequest('scratch_redemptions?order=redeemed_at.desc').catch(() => []),
-          sbRequest('purchases?order=created_at.desc'),
-          sbRequest('campaigns?order=created_at.desc'),
-          sbRequest('notifications?order=created_at.desc&limit=120').catch(() => []),
-          sbRequest('newsletter_subscriptions?order=created_at.desc').catch(() => []),
-          sbRequest('store_settings?id=eq.1&limit=1'),
-          sbRequest('audit_logs?order=created_at.desc&limit=80'),
+          sbRequestSafe('customers?order=created_at.desc', []),
+          sbRequestSafe('coupons?order=created_at.desc', []),
+          sbRequestSafe('scratch_cards?order=issued_at.desc', []),
+          sbRequestSafe('scratch_redemptions?order=redeemed_at.desc', []),
+          sbRequestSafe('purchases?order=created_at.desc', []),
+          sbRequestSafe('campaigns?order=created_at.desc', []),
+          sbRequestSafe('notifications?order=created_at.desc&limit=120', []),
+          sbRequestSafe('newsletter_subscriptions?order=created_at.desc', []),
+          sbRequestSafe('store_settings?id=eq.1&limit=1', []),
+          sbRequestSafe('audit_logs?order=created_at.desc&limit=80', []),
         ]);
 
       const customers = customerRows.map(mapCustomer);
@@ -1521,17 +1792,20 @@ export async function handler(event) {
 
     if (route.startsWith('/admin/customers/') && route.endsWith('/status') && method === 'PATCH') {
       const custId = decodeURIComponent(route.replace('/admin/customers/', '').replace('/status', '')).trim();
-      const updated = await sbRequest(`customers?id=eq.${encodeURIComponent(custId)}`, {
+      const updated = await patchCustomerSafe(`customers?id=eq.${encodeURIComponent(custId)}`, {
+        is_blocked: Boolean(body.isBlocked),
+      });
+      let custRow = updated[0];
+      if (!custRow) {
+        const existing = await sbRequest(`customers?id=eq.${encodeURIComponent(custId)}&limit=1`);
+        if (!existing[0]) return jsonResponse(404, { error: 'Customer not found.' });
+        custRow = existing[0];
+      }
+      await sbRequestSafe(`profiles?customer_id=eq.${encodeURIComponent(custId)}`, null, {
         method: 'PATCH',
-        prefer: 'return=representation',
         body: { is_blocked: Boolean(body.isBlocked) },
       });
-      if (!updated[0]) return jsonResponse(404, { error: 'Customer not found.' });
-      await sbRequest(`profiles?customer_id=eq.${encodeURIComponent(custId)}`, {
-        method: 'PATCH',
-        body: { is_blocked: Boolean(body.isBlocked) },
-      }).catch(() => undefined);
-      return jsonResponse(200, { customer: mapCustomer(updated[0]) });
+      return jsonResponse(200, { customer: mapCustomer(custRow) });
     }
 
     if (route === '/admin/scratch-cards/issue' && method === 'POST') {
@@ -1578,7 +1852,7 @@ export async function handler(event) {
         body.expiryDate && /^\d{4}-\d{2}-\d{2}$/.test(String(body.expiryDate).trim())
           ? String(body.expiryDate).trim()
           : todayISO(14);
-      const custRows = await sbRequest('customers?is_blocked=eq.false&order=created_at.desc');
+      const custRows = await fetchActiveCustomersSafe();
       const selectedSet = Array.isArray(body.customerIds) && body.customerIds.length > 0
         ? new Set(body.customerIds.map((id) => String(id).trim()))
         : null;
@@ -1713,18 +1987,14 @@ export async function handler(event) {
       }
       const staff = String(body.staffName || session.actor).trim();
       const nowIso = new Date().toISOString();
-      const updated = await sbRequest(`coupons?code=eq.${encodeURIComponent(code)}&redeemed=eq.false`, {
-        method: 'PATCH',
-        prefer: 'return=representation',
-        body: {
-          scratched: true,
-          scratched_at: cp.scratchedAt || nowIso,
-          redeemed: true,
-          status: 'Used',
-          redeemed_at: nowIso,
-          redeemed_by: staff,
-          bill_amount: bill,
-        },
+      const updated = await patchCouponSafe(`coupons?code=eq.${encodeURIComponent(code)}&redeemed=eq.false`, {
+        scratched: true,
+        scratched_at: cp.scratchedAt || nowIso,
+        redeemed: true,
+        status: 'Used',
+        redeemed_at: nowIso,
+        redeemed_by: staff,
+        bill_amount: bill,
       });
       if (!updated[0]) return jsonResponse(400, { error: 'Coupon already redeemed.' });
       if (cp.customerId && cp.customerId !== 'GUEST') {
@@ -1749,33 +2019,29 @@ export async function handler(event) {
         if (found[0]) customerId = found[0].id;
       }
       const expiry = String(body.expiryDate || todayISO(14));
-      const created = await sbRequest('coupons', {
-        method: 'POST',
-        prefer: 'return=representation',
-        body: {
-          code,
-          coupon_code: code,
-          customer_id: customerId,
-          customer_name: String(body.customerName || 'Store Guest').trim(),
-          customer_phone: cleanPhone,
-          reward_id: reward.id,
-          reward_title: body.title ? String(body.title).trim() : reward.title,
-          title: body.title ? String(body.title).trim() : reward.title,
-          short_label: reward.shortLabel,
-          discount_type: reward.discountType || 'flat',
-          discount_value: reward.discountValue ?? 100,
-          min_spend: minSpend,
-          minimum_purchase: minSpend,
-          maximum_discount: typeof body.maximumDiscount === 'number' ? body.maximumDiscount : reward.maxDiscount ?? 150,
-          issued_at: todayISO(0),
-          issue_date: todayISO(0),
-          expiry_date: expiry,
-          status: 'Active',
-          terms: body.terms ? String(body.terms).trim() : `Valid at Pari Collection on minimum purchase of ₹${minSpend}.`,
-          scratched: false,
-          redeemed: false,
-          campaign_id: String(body.campaignId || 'CMP-FESTIVE'),
-        },
+      const created = await insertCouponSafe({
+        code,
+        coupon_code: code,
+        customer_id: customerId,
+        customer_name: String(body.customerName || 'Store Guest').trim(),
+        customer_phone: cleanPhone,
+        reward_id: reward.id,
+        reward_title: body.title ? String(body.title).trim() : reward.title,
+        title: body.title ? String(body.title).trim() : reward.title,
+        short_label: reward.shortLabel,
+        discount_type: reward.discountType || 'flat',
+        discount_value: reward.discountValue ?? 100,
+        min_spend: minSpend,
+        minimum_purchase: minSpend,
+        maximum_discount: typeof body.maximumDiscount === 'number' ? body.maximumDiscount : reward.maxDiscount ?? 150,
+        issued_at: todayISO(0),
+        issue_date: todayISO(0),
+        expiry_date: expiry,
+        status: 'Active',
+        terms: body.terms ? String(body.terms).trim() : `Valid at Pari Collection on minimum purchase of ₹${minSpend}.`,
+        scratched: false,
+        redeemed: false,
+        campaign_id: String(body.campaignId || 'CMP-FESTIVE'),
       });
       if (customerId !== 'GUEST') {
         await pushNotification(
@@ -1852,11 +2118,7 @@ export async function handler(event) {
       if (toInsert.length === 0) {
         return jsonResponse(201, { issued: [], skippedCount });
       }
-      const created = await sbRequest('coupons', {
-        method: 'POST',
-        prefer: 'return=representation',
-        body: toInsert,
-      });
+      const created = await insertCouponSafe(toInsert);
       await sbRequest('notifications', {
         method: 'POST',
         body: created.map((c) => ({
@@ -1881,16 +2143,12 @@ export async function handler(event) {
       let cust = existing[0];
       if (!cust) {
         const newCustomerId = await generateCustomerId();
-        const createdCust = await sbRequest('customers', {
-          method: 'POST',
-          prefer: 'return=representation',
-          body: {
-            id: newCustomerId,
-            name: String(body.customerName || 'Walk-in Customer').trim(),
-            phone: cleanPhone,
-            whatsapp_opt_in: true,
-            segment: 'New',
-          },
+        const createdCust = await insertCustomerSafe({
+          id: newCustomerId,
+          name: String(body.customerName || 'Walk-in Customer').trim(),
+          phone: cleanPhone,
+          whatsapp_opt_in: true,
+          segment: 'New',
         });
         cust = createdCust[0];
       }
@@ -1904,16 +2162,13 @@ export async function handler(event) {
         if (!cp) return jsonResponse(400, { error: `Coupon ${norm} not found.` });
         if (cp.redeemed) return jsonResponse(400, { error: `Coupon ${norm} already redeemed.` });
         if (amount < cp.min_spend) return jsonResponse(400, { error: `Minimum bill is ₹${cp.min_spend}.` });
-        await sbRequest(`coupons?code=eq.${encodeURIComponent(norm)}&redeemed=eq.false`, {
-          method: 'PATCH',
-          body: {
-            scratched: true,
-            redeemed: true,
-            status: 'Used',
-            redeemed_at: new Date().toISOString(),
-            redeemed_by: String(body.staffName || session.actor),
-            bill_amount: amount,
-          },
+        await patchCouponSafe(`coupons?code=eq.${encodeURIComponent(norm)}&redeemed=eq.false`, {
+          scratched: true,
+          redeemed: true,
+          status: 'Used',
+          redeemed_at: new Date().toISOString(),
+          redeemed_by: String(body.staffName || session.actor),
+          bill_amount: amount,
         });
         appliedCode = cp.code;
         if (cp.reward_id === 'off50') discountApplied = 50;
@@ -1939,25 +2194,21 @@ export async function handler(event) {
           ? `₹${discountApplied} Coupon Savings`
           : 'Prime Loyalty Visit';
 
-      const pur = await sbRequest('purchases', {
-        method: 'POST',
-        prefer: 'return=representation',
-        body: {
-          id: purchaseId,
-          customer_id: cust.id,
-          customer_name: cust.name,
-          customer_phone: cust.phone,
-          invoice_number: invoiceNumber,
-          purchase_amount: amount,
-          amount: netPaid,
-          final_amount: netPaid,
-          items_summary: String(body.itemsSummary || 'Store Purchase'),
-          coupon_code: appliedCode,
-          discount_applied: discountApplied,
-          discount_amount: discountApplied,
-          rewards_earned: rewardsEarned,
-          recorded_by: String(body.staffName || session.actor),
-        },
+      const pur = await insertPurchaseSafe({
+        id: purchaseId,
+        customer_id: cust.id,
+        customer_name: cust.name,
+        customer_phone: cust.phone,
+        invoice_number: invoiceNumber,
+        purchase_amount: amount,
+        amount: netPaid,
+        final_amount: netPaid,
+        items_summary: String(body.itemsSummary || 'Store Purchase'),
+        coupon_code: appliedCode,
+        discount_applied: discountApplied,
+        discount_amount: discountApplied,
+        rewards_earned: rewardsEarned,
+        recorded_by: String(body.staffName || session.actor),
       });
       await pushNotification(
         cust.id,
@@ -1972,29 +2223,25 @@ export async function handler(event) {
       if (!body.name?.trim()) return jsonResponse(400, { error: 'Campaign name is required.' });
       const reward = getRewardById(body.defaultRewardId || 'off100');
       const days = Math.max(1, Math.min(90, Number(body.expiryDays) || 14));
-      const created = await sbRequest('campaigns', {
-        method: 'POST',
-        prefer: 'return=representation',
-        body: {
-          id: `CMP-${Date.now().toString().slice(-5)}`,
-          name: String(body.name).trim(),
-          title: body.title ? String(body.title).trim() : String(body.name).trim(),
-          description: body.description ? String(body.description).trim() : reward.note,
-          category: body.category || 'Festival',
-          channel: body.channel || 'WhatsApp',
-          default_reward_id: reward.id,
-          discount_type: reward.discountType || 'flat',
-          discount_value: reward.discountValue ?? 100,
-          minimum_purchase: reward.minSpend,
-          maximum_discount: reward.maxDiscount ?? 150,
-          start_date: todayISO(0),
-          expiry_date: todayISO(days),
-          expiry_days: days,
-          active: true,
-          status: 'Active',
-          allow_duplicate_claim: Boolean(body.allowDuplicateClaim),
-          target_segment: body.targetSegment || 'ALL',
-        },
+      const created = await insertCampaignSafe({
+        id: `CMP-${Date.now().toString().slice(-5)}`,
+        name: String(body.name).trim(),
+        title: body.title ? String(body.title).trim() : String(body.name).trim(),
+        description: body.description ? String(body.description).trim() : reward.note,
+        category: body.category || 'Festival',
+        channel: body.channel || 'WhatsApp',
+        default_reward_id: reward.id,
+        discount_type: reward.discountType || 'flat',
+        discount_value: reward.discountValue ?? 100,
+        minimum_purchase: reward.minSpend,
+        maximum_discount: reward.maxDiscount ?? 150,
+        start_date: todayISO(0),
+        expiry_date: todayISO(days),
+        expiry_days: days,
+        active: true,
+        status: 'Active',
+        allow_duplicate_claim: Boolean(body.allowDuplicateClaim),
+        target_segment: body.targetSegment || 'ALL',
       });
       return jsonResponse(201, { campaign: mapCampaign(created[0]) });
     }
@@ -2004,10 +2251,9 @@ export async function handler(event) {
       const rows = await sbRequest(`campaigns?id=eq.${encodeURIComponent(id)}&limit=1`);
       if (!rows[0]) return jsonResponse(404, { error: 'Campaign not found.' });
       const nextActive = !rows[0].active;
-      const updated = await sbRequest(`campaigns?id=eq.${encodeURIComponent(id)}`, {
-        method: 'PATCH',
-        prefer: 'return=representation',
-        body: { active: nextActive, status: nextActive ? 'Active' : 'Paused' },
+      const updated = await patchCampaignSafe(`campaigns?id=eq.${encodeURIComponent(id)}`, {
+        active: nextActive,
+        status: nextActive ? 'Active' : 'Paused',
       });
       return jsonResponse(200, { campaign: mapCampaign(updated[0]) });
     }

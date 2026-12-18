@@ -9,7 +9,6 @@ import {
   Navigation,
   Phone,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import { api } from '../api.ts';
 import type { PublicConfig } from '../types.ts';
@@ -128,9 +127,6 @@ export function PublicFooter({
   const description =
     config?.footerDescription?.trim() ||
     "Discover beautiful women's fashion at Pari Collection. Explore elegant collections, exciting promotional offers and exclusive customer rewards. Visit our store and make every occasion special.";
-  const promoText =
-    config?.footerPromoText?.trim() ||
-    'Get early alerts on festive sarees, designer kurtis, and Prime Member scratch cards on WhatsApp.';
 
   const waDigits = (config?.whatsappShopNumber || '').replace(/\D/g, '');
   const contactDigits = (config?.contactNumber || '').replace(/\D/g, '');
@@ -157,7 +153,7 @@ export function PublicFooter({
   const [unsubPhone, setUnsubPhone] = useState('');
 
   // Mobile accordions
-  const [openCol, setOpenCol] = useState<'quick' | 'support' | 'legal' | null>('quick');
+  const [openCol, setOpenCol] = useState<'support' | 'legal' | null>('support');
 
   async function handleSubscribe(e: FormEvent) {
     e.preventDefault();
@@ -207,16 +203,6 @@ export function PublicFooter({
     }
   }
 
-  const quickLinks: Array<{ label: string; route: AppRoute }> = [
-    { label: 'Home', route: 'home' },
-    { label: 'About Us', route: 'about' },
-    { label: 'Our Collections', route: 'collections' },
-    { label: 'Latest Offers', route: 'offers' },
-    { label: 'Store Location', route: 'location' },
-    { label: 'Contact Us', route: 'contact' },
-    { label: 'Customer Reviews', route: 'reviews' },
-  ];
-
   const importantLinks: Array<{ label: string; route: AppRoute }> = [
     { label: 'Privacy Policy', route: 'privacy' },
     { label: 'Terms & Conditions', route: 'terms' },
@@ -235,14 +221,9 @@ export function PublicFooter({
           <div className={`rounded-2xl border p-5 md:p-7 ${theme.card}`}>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
               <div className="lg:col-span-5 space-y-2">
-                <p className={`inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] ${theme.kickerText}`}>
-                  <Sparkles className={`w-3.5 h-3.5 ${theme.kickerIcon}`} />
-                  <span>Store WhatsApp VIP Club</span>
-                </p>
                 <h2 className={`font-display text-2xl font-bold ${theme.heading}`}>
                   Stay Updated with {shopName}!
                 </h2>
-                <p className={`text-xs sm:text-sm leading-relaxed ${theme.body}`}>{promoText}</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -338,9 +319,9 @@ export function PublicFooter({
         </div>
       </div>
 
-      {/* Main 4-Column Desktop / Accordion Mobile Grid */}
+      {/* Main 3-Column Desktop / Accordion Mobile Grid */}
       <div className="max-w-6xl mx-auto px-4 md:px-7 py-10 md:py-12">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 lg:gap-10">
           {/* COLUMN 1: BRAND INFORMATION */}
           <div className="space-y-4">
             <div className="flex flex-col items-start gap-3">
@@ -412,36 +393,7 @@ export function PublicFooter({
             )}
           </div>
 
-          {/* COLUMN 2: QUICK LINKS */}
-          <div>
-            <button
-              type="button"
-              onClick={() => setOpenCol(openCol === 'quick' ? null : 'quick')}
-              className={`w-full md:pointer-events-none flex items-center justify-between text-left pb-2 md:pb-3 border-b ${theme.colDivider}`}
-            >
-              <span className={`text-xs font-bold uppercase tracking-[0.16em] ${theme.colTitle}`}>Quick Links</span>
-              <ChevronDown
-                className={`w-4 h-4 md:hidden transition-transform ${theme.chevron} ${
-                  openCol === 'quick' ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-            <ul className={`mt-3 space-y-2 text-sm ${openCol === 'quick' ? 'block' : 'hidden md:block'}`}>
-              {quickLinks.map((item) => (
-                <li key={item.route}>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(item.route)}
-                    className={`hover:translate-x-0.5 transition-all cursor-pointer text-left ${theme.link}`}
-                  >
-                    {item.label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* COLUMN 3: CUSTOMER SUPPORT */}
+          {/* COLUMN 2: CUSTOMER SUPPORT */}
           <div>
             <button
               type="button"

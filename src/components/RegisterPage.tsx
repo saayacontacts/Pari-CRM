@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2, LogIn } from 'lucide-react';
 import { api } from '../api.ts';
 import { getCopy } from '../i18n.ts';
 import type { Coupon, Customer, Language } from '../types.ts';
@@ -8,6 +8,7 @@ import scratchPromoImg from '../assets/images/scratch_card_promo_1797447799422.j
 interface RegisterPageProps {
   lang: Language;
   onRegistered: (result: { customer: Customer; coupon: Coupon; isReturning: boolean }) => void;
+  onGoLogin?: () => void;
 }
 
 const GENDERS = [
@@ -17,7 +18,7 @@ const GENDERS = [
   'Prefer not to say',
 ];
 
-export function RegisterPage({ lang, onRegistered }: RegisterPageProps) {
+export function RegisterPage({ lang, onRegistered, onGoLogin }: RegisterPageProps) {
   const t = getCopy(lang);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -109,6 +110,29 @@ export function RegisterPage({ lang, onRegistered }: RegisterPageProps) {
 
           {/* Right Form Card */}
           <div className="lg:col-span-7 bg-white border border-[#1F1419]/10 rounded-2xl p-6 md:p-8 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F1419]/10 pb-4 mb-5">
+              <div>
+                <h2 className="font-display text-xl md:text-2xl font-bold text-[#1F1419]">
+                  {lang === 'hi' ? 'नया सदस्य पंजीकरण' : 'New Member Registration'}
+                </h2>
+                <p className="text-xs text-[#5C4650] mt-0.5">
+                  {lang === 'hi'
+                    ? 'अपना मेंबर आईडी और स्क्रैच कार्ड पाने के लिए विवरण भरें।'
+                    : 'Fill in your details to get your Member ID & Lucky Scratch Card.'}
+                </p>
+              </div>
+              {onGoLogin && (
+                <button
+                  type="button"
+                  onClick={onGoLogin}
+                  className="min-h-[40px] px-4 py-2 rounded-lg border border-[#C2185B]/30 bg-[#FFF3F7] text-[#C2185B] hover:bg-[#FCE4EC] text-sm font-semibold transition-colors inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
+                >
+                  <LogIn className="w-4 h-4" />
+                  <span>{lang === 'hi' ? 'सदस्य लॉगिन' : 'Member Login'}</span>
+                </button>
+              )}
+            </div>
+
             <form onSubmit={handleSubmit} className="space-y-5" noValidate>
               {error && (
                 <div
@@ -249,9 +273,35 @@ export function RegisterPage({ lang, onRegistered }: RegisterPageProps) {
                 disabled={submitting}
                 className="w-full min-h-[48px] px-6 py-3 rounded-lg bg-[#C2185B] text-white font-semibold text-sm hover:bg-[#A01149] disabled:opacity-60 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
               >
-                <span>{submitting ? 'Issuing Your Card...' : t.registerSubmit}</span>
+                <span>
+                  {submitting
+                    ? lang === 'hi'
+                      ? 'पंजीकरण हो रहा है...'
+                      : 'Registering & Issuing Card...'
+                    : lang === 'hi'
+                      ? 'नए सदस्य के रूप में पंजीकरण करें'
+                      : 'Register as New Member'}
+                </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
+
+              {onGoLogin && (
+                <div className="pt-2 border-t border-[#1F1419]/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <p className="text-xs text-[#5C4650]">
+                    {lang === 'hi'
+                      ? 'पहले से ही परी कलेक्शन के सदस्य हैं?'
+                      : 'Already registered with Pari Collection?'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onGoLogin}
+                    className="min-h-[44px] px-5 py-2.5 rounded-lg border border-[#1F1419]/20 bg-white hover:border-[#C2185B] hover:text-[#C2185B] text-[#1F1419] font-semibold text-sm transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <LogIn className="w-4 h-4" />
+                    <span>{lang === 'hi' ? 'ग्राहक पोर्टल लॉगिन' : 'Login to My Account'}</span>
+                  </button>
+                </div>
+              )}
             </form>
           </div>
         </div>

@@ -64,7 +64,7 @@ CREATE TABLE IF NOT EXISTS public.purchases (
   customer_name TEXT NOT NULL,
   customer_phone TEXT NOT NULL,
   amount INTEGER NOT NULL,
-  items_summary TEXT NOT NULL DEFAULT 'Boutique Purchase',
+  items_summary TEXT NOT NULL DEFAULT 'Store Purchase',
   coupon_code TEXT,
   discount_applied INTEGER NOT NULL DEFAULT 0,
   recorded_by TEXT NOT NULL,
@@ -93,6 +93,20 @@ CREATE TABLE IF NOT EXISTS public.store_settings (
   admin_password_hash TEXT,
   cashier_password_hash TEXT
 );
+
+-- Ensure columns exist if store_settings was created in an earlier schema version
+ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS shop_tagline TEXT NOT NULL DEFAULT 'Your Style, Your Elegance.';
+ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS contact_number TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS business_email TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS opening_hours TEXT NOT NULL DEFAULT '11:00 AM – 9:00 PM (All Days)';
+ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS footer_logo_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS footer_description TEXT NOT NULL DEFAULT 'Discover beautiful women''s fashion at Pari Collection. Explore elegant collections, exciting promotional offers and exclusive customer rewards. Visit our store and make every occasion special.';
+ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS facebook_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS instagram_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS youtube_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS footer_style TEXT NOT NULL DEFAULT 'wine';
+ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS footer_promo_text TEXT NOT NULL DEFAULT 'Get exclusive offers, new arrivals and exciting rewards directly on WhatsApp.';
+ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS cashier_password_hash TEXT;
 
 -- 6. Audit Logs Table
 CREATE TABLE IF NOT EXISTS public.audit_logs (
@@ -128,8 +142,6 @@ CREATE TABLE IF NOT EXISTS public.scratch_card_sequences (
   last_number INTEGER NOT NULL DEFAULT 0,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
-ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS cashier_password_hash TEXT;
 
 CREATE OR REPLACE FUNCTION public.generate_pari_customer_id(p_ts TIMESTAMPTZ DEFAULT NOW())
 RETURNS TEXT
@@ -180,13 +192,13 @@ END;
 $$;
 
 -- ============================================================================
--- Initial Boutique Seed Data (Idempotent)
+-- Initial Store Seed Data (Idempotent)
 -- ============================================================================
 INSERT INTO public.store_settings (id, shop_name, shop_tagline, whatsapp_shop_number, store_address, default_expiry_days, scratch_threshold)
 VALUES (
   1,
   'PARI COLLECTION',
-  'Women''s Ethnic, Bridal & Festive Wear Boutique',
+  'Women''s Ethnic, Bridal & Festive Wear Store',
   '919876543210',
   'Shop 14, Heritage Arcade, MI Road, Jaipur · Open 11 AM – 9 PM',
   14,
@@ -249,7 +261,7 @@ ALTER TABLE public.coupons ADD COLUMN IF NOT EXISTS minimum_purchase INTEGER NOT
 ALTER TABLE public.coupons ADD COLUMN IF NOT EXISTS maximum_discount INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE public.coupons ADD COLUMN IF NOT EXISTS issue_date DATE DEFAULT CURRENT_DATE;
 ALTER TABLE public.coupons ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'Active';
-ALTER TABLE public.coupons ADD COLUMN IF NOT EXISTS terms TEXT NOT NULL DEFAULT 'Valid at Pari Collection offline boutique only. Single-use per bill.';
+ALTER TABLE public.coupons ADD COLUMN IF NOT EXISTS terms TEXT NOT NULL DEFAULT 'Valid at Pari Collection offline store only. Single-use per bill.';
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
@@ -369,7 +381,44 @@ ALTER TABLE public.campaigns ADD COLUMN IF NOT EXISTS discount_type TEXT NOT NUL
 ALTER TABLE public.campaigns ADD COLUMN IF NOT EXISTS discount_value INTEGER NOT NULL DEFAULT 100;
 ALTER TABLE public.campaigns ADD COLUMN IF NOT EXISTS minimum_purchase INTEGER NOT NULL DEFAULT 999;
 ALTER TABLE public.campaigns ADD COLUMN IF NOT EXISTS maximum_discount INTEGER NOT NULL DEFAULT 150;
-ALTER TABLE public.campaigns ADD COLUMN IF NOT EXISTS terms TEXT NOT NULL DEFAULT 'Valid at Pari Collection offline boutique only. Cannot be combined with other clearance offers.';
+ALTER TABLE public.campaigns ADD COLUMN IF NOT EXISTS terms TEXT NOT NULL DEFAULT 'Valid at Pari Collection offline store only. Cannot be combined with other clearance offers.';
+
+-- Safe Migration for Legacy Customer IDs to PARI-YYYYMM-000001 (Preserves All Linked Records)
+DO $$
+DECLARE
+  rec RECORD;
+  v_new_id TEXT;
+BEGIN
+  INSERT INTO public.customer_sequences (year_month, last_number, updated_at)
+  SELECT
+    substring(id FROM '^PARI-(\d{6})-\d{6}$'),
+    MAX(substring(id FROM '^PARI-\d{6}-(\d{6})$')::INTEGER),
+    NOW()
+  FROM public.customers
+  WHERE id ~ '^PARI-\d{6}-\d{6}$'
+  GROUP BY 1
+  ON CONFLICT (year_month)
+  DO UPDATE SET
+    last_number = GREATEST(public.customer_sequences.last_number, EXCLUDED.last_number),
+    updated_at = NOW();
+
+  FOR rec IN
+    SELECT id, created_at
+    FROM public.customers
+    WHERE id !~ '^PARI-\d{6}-\d{6}$'
+    ORDER BY created_at ASC, id ASC
+  LOOP
+    v_new_id := public.generate_pari_customer_id(COALESCE(rec.created_at, NOW()));
+
+    UPDATE public.customers SET id = v_new_id WHERE id = rec.id;
+    UPDATE public.profiles SET customer_id = v_new_id WHERE customer_id = rec.id;
+    UPDATE public.coupons SET customer_id = v_new_id WHERE customer_id = rec.id;
+    UPDATE public.scratch_cards SET customer_id = v_new_id WHERE customer_id = rec.id;
+    UPDATE public.purchases SET customer_id = v_new_id WHERE customer_id = rec.id;
+    UPDATE public.notifications SET customer_id = v_new_id WHERE customer_id = rec.id;
+  END LOOP;
+END;
+$$;
 
 -- Auto-assign PARI-YYYYMM-000001 on direct customer inserts if omitted
 CREATE OR REPLACE FUNCTION public.assign_customer_id_on_insert()
@@ -611,6 +660,9 @@ GRANT EXECUTE ON FUNCTION public.generate_pari_scratch_card_code(TIMESTAMPTZ) TO
 GRANT EXECUTE ON FUNCTION public.rpc_scratch_card(TEXT, TEXT) TO service_role;
 GRANT EXECUTE ON FUNCTION public.rpc_verify_scratch_card(TEXT) TO service_role;
 GRANT EXECUTE ON FUNCTION public.rpc_redeem_scratch_card(TEXT, TEXT, TEXT, TEXT) TO service_role;
+
+-- Refresh PostgREST schema cache immediately after schema creation/migration
+NOTIFY pgrst, 'reload schema';
 
 
 

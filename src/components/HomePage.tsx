@@ -22,18 +22,8 @@ export function HomePage({ config, lang, onToggleLang, onNavigate }: HomePagePro
       {/* Store Hero & Language Bar */}
       <section className="bg-gradient-to-b from-[#FFFCFA] to-white py-8 md:py-14 border-b border-[#1F1419]/8">
         <div className="max-w-6xl mx-auto px-4 md:px-7">
-          {/* Sub-header Toolbar: Language Switch & Active Campaign Metadata */}
-          <div className="flex flex-wrap items-center justify-between gap-4 mb-8 pb-4 border-b border-[#1F1419]/8">
-            <div className="flex flex-wrap items-center gap-2 text-xs md:text-sm text-[#5C4650]">
-              <span className="font-semibold text-[#C2185B]">{t.heroKicker}</span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums">
-                {config ? `${config.clubMemberCount} ${t.clubMembersLabel}` : t.clubMembersLabel}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>{t.offlineOnlyLabel}</span>
-            </div>
-
+          {/* Sub-header Toolbar: Language Switch */}
+          <div className="flex flex-wrap items-center justify-end gap-4 mb-8 pb-4 border-b border-[#1F1419]/8">
             <div className="inline-flex items-center p-1 bg-[#FFF3F7] border border-[#F3CDDB] rounded-lg">
               <button
                 type="button"

@@ -240,7 +240,16 @@ export default function App() {
           <HomePage config={publicConfig} lang={lang} onToggleLang={setLang} onNavigate={navigate} />
         )}
 
-        {route === 'register' && <RegisterPage lang={lang} onRegistered={handleRegistered} />}
+        {route === 'register' && (
+          <RegisterPage
+            lang={lang}
+            onRegistered={handleRegistered}
+            onGoLogin={() => {
+              setDesiredPortalTab('home');
+              navigate('portal');
+            }}
+          />
+        )}
 
         {route === 'success' && registrationResult && (
           <SuccessPage
@@ -254,7 +263,14 @@ export default function App() {
         )}
 
         {route === 'success' && !registrationResult && (
-          <RegisterPage lang={lang} onRegistered={handleRegistered} />
+          <RegisterPage
+            lang={lang}
+            onRegistered={handleRegistered}
+            onGoLogin={() => {
+              setDesiredPortalTab('home');
+              navigate('portal');
+            }}
+          />
         )}
 
         {route === 'scratch' && (

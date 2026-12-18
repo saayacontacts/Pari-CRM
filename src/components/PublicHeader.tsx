@@ -89,17 +89,6 @@ export function PublicHeader({ route, lang, onNavigate }: PublicHeaderProps) {
           >
             {t.navScratchCard}
           </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('portal')}
-            className={`text-[15px] font-medium whitespace-nowrap shrink-0 py-1.5 border-b-2 transition-colors cursor-pointer ${
-              route === 'portal'
-                ? 'text-[#C2185B] border-[#C2185B]'
-                : 'text-[#5C4650] border-transparent hover:text-[#C2185B]'
-            }`}
-          >
-            My Account
-          </button>
         </nav>
 
         {/* Zone 3: Single primary CTA (+ mobile quick portal shortcut) */}

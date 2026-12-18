@@ -154,6 +154,229 @@ async function sbAuthRequest<T>(
   return parsed as T;
 }
 
+function isSchemaCacheMissingError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err || '');
+  return /schema cache|PGRST20\d|Could not find the (table|function|column)|does not exist/i.test(msg);
+}
+
+async function sbRequestSafe<T>(
+  pathWithQuery: string,
+  fallback: T,
+  options: {
+    method?: string;
+    body?: unknown;
+    prefer?: string;
+  } = {}
+): Promise<T> {
+  try {
+    return await sbRequest<T>(pathWithQuery, options);
+  } catch (err) {
+    if (isSchemaCacheMissingError(err)) return fallback;
+    throw err;
+  }
+}
+
+function stripKeys<T extends Record<string, unknown>>(obj: T, keysToStrip: string[]): Record<string, unknown> {
+  const clone: Record<string, unknown> = { ...obj };
+  for (const k of keysToStrip) {
+    delete clone[k];
+  }
+  return clone;
+}
+
+const CUSTOMER_EXTENDED_COLS = ['email', 'whatsapp_verified', 'is_blocked'];
+const COUPON_EXTENDED_COLS = [
+  'id',
+  'coupon_code',
+  'title',
+  'discount_type',
+  'discount_value',
+  'minimum_purchase',
+  'maximum_discount',
+  'issue_date',
+  'status',
+  'terms',
+];
+const PURCHASE_EXTENDED_COLS = [
+  'invoice_number',
+  'purchase_amount',
+  'final_amount',
+  'discount_amount',
+  'rewards_earned',
+];
+const CAMPAIGN_EXTENDED_COLS = [
+  'title',
+  'description',
+  'category',
+  'discount_type',
+  'discount_value',
+  'minimum_purchase',
+  'maximum_discount',
+  'start_date',
+  'expiry_date',
+  'status',
+  'allow_duplicate_claim',
+  'target_segment',
+];
+
+async function insertCustomerSafe(body: Record<string, unknown>): Promise<DbCustomerRow[]> {
+  try {
+    return await sbRequest<DbCustomerRow[]>('customers', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body,
+    });
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    return sbRequest<DbCustomerRow[]>('customers', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body: stripKeys(body, CUSTOMER_EXTENDED_COLS),
+    });
+  }
+}
+
+async function patchCustomerSafe(filterQuery: string, patch: Record<string, unknown>): Promise<DbCustomerRow[]> {
+  if (Object.keys(patch).length === 0) return [];
+  try {
+    return await sbRequest<DbCustomerRow[]>(filterQuery, {
+      method: 'PATCH',
+      prefer: 'return=representation',
+      body: patch,
+    });
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    const stripped = stripKeys(patch, CUSTOMER_EXTENDED_COLS);
+    if (Object.keys(stripped).length === 0) return [];
+    return sbRequest<DbCustomerRow[]>(filterQuery, {
+      method: 'PATCH',
+      prefer: 'return=representation',
+      body: stripped,
+    });
+  }
+}
+
+async function findCustomerByEmailSafe(email: string): Promise<DbCustomerRow | undefined> {
+  if (!email) return undefined;
+  const rows = await sbRequestSafe<DbCustomerRow[]>(
+    `customers?email=eq.${encodeURIComponent(email)}&limit=1`,
+    []
+  );
+  return rows[0];
+}
+
+async function fetchActiveCustomersSafe(): Promise<DbCustomerRow[]> {
+  try {
+    return await sbRequest<DbCustomerRow[]>('customers?is_blocked=eq.false&order=created_at.desc');
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    return sbRequest<DbCustomerRow[]>('customers?order=created_at.desc');
+  }
+}
+
+async function insertCouponSafe(
+  body: Record<string, unknown> | Array<Record<string, unknown>>
+): Promise<DbCouponRow[]> {
+  try {
+    return await sbRequest<DbCouponRow[]>('coupons', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body,
+    });
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    const fallbackBody = Array.isArray(body)
+      ? body.map((r) => stripKeys(r, COUPON_EXTENDED_COLS))
+      : stripKeys(body, COUPON_EXTENDED_COLS);
+    return sbRequest<DbCouponRow[]>('coupons', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body: fallbackBody,
+    });
+  }
+}
+
+async function patchCouponSafe(filterQuery: string, patch: Record<string, unknown>): Promise<DbCouponRow[]> {
+  try {
+    return await sbRequest<DbCouponRow[]>(filterQuery, {
+      method: 'PATCH',
+      prefer: 'return=representation',
+      body: patch,
+    });
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    const stripped = stripKeys(patch, COUPON_EXTENDED_COLS);
+    if (Object.keys(stripped).length === 0) return [];
+    return sbRequest<DbCouponRow[]>(filterQuery, {
+      method: 'PATCH',
+      prefer: 'return=representation',
+      body: stripped,
+    });
+  }
+}
+
+async function insertPurchaseSafe(body: Record<string, unknown>): Promise<DbPurchaseRow[]> {
+  try {
+    return await sbRequest<DbPurchaseRow[]>('purchases', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body,
+    });
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    return sbRequest<DbPurchaseRow[]>('purchases', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body: stripKeys(body, PURCHASE_EXTENDED_COLS),
+    });
+  }
+}
+
+async function insertCampaignSafe(body: Record<string, unknown>): Promise<DbCampaignRow[]> {
+  try {
+    return await sbRequest<DbCampaignRow[]>('campaigns', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body,
+    });
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    return sbRequest<DbCampaignRow[]>('campaigns', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body: stripKeys(body, CAMPAIGN_EXTENDED_COLS),
+    });
+  }
+}
+
+async function patchCampaignSafe(filterQuery: string, patch: Record<string, unknown>): Promise<DbCampaignRow[]> {
+  try {
+    return await sbRequest<DbCampaignRow[]>(filterQuery, {
+      method: 'PATCH',
+      prefer: 'return=representation',
+      body: patch,
+    });
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    return sbRequest<DbCampaignRow[]>(filterQuery, {
+      method: 'PATCH',
+      prefer: 'return=representation',
+      body: stripKeys(patch, CAMPAIGN_EXTENDED_COLS),
+    });
+  }
+}
+
+function getKolkataYearMonth(): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(new Date());
+  const y = parts.find((p) => p.type === 'year')?.value || String(new Date().getFullYear());
+  const m = parts.find((p) => p.type === 'month')?.value || String(new Date().getMonth() + 1).padStart(2, '0');
+  return `${y}${m}`;
+}
+
 function computeSegment(visitCount: number, totalSpent: number): CustomerSegment {
   if (totalSpent >= 5000 || visitCount >= 3) return 'VIP';
   if (visitCount >= 2 || totalSpent >= 2000) return 'Repeat';
@@ -161,17 +384,39 @@ function computeSegment(visitCount: number, totalSpent: number): CustomerSegment
 }
 
 async function sbGenerateCustomerId(): Promise<string> {
-  return sbRequest<string>('rpc/generate_pari_customer_id', {
-    method: 'POST',
-    body: {},
-  });
+  try {
+    return await sbRequest<string>('rpc/generate_pari_customer_id', {
+      method: 'POST',
+      body: {},
+    });
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    const ym = getKolkataYearMonth();
+    const rows = await sbRequestSafe<Array<{ id: string }>>(
+      `customers?select=id&id=like.${encodeURIComponent(`PARI-${ym}-*`)}&order=id.desc&limit=50`,
+      []
+    );
+    let maxNum = 0;
+    const re = new RegExp(`^PARI-${ym}-(\\d{6})$`);
+    for (const r of rows) {
+      const m = re.exec(r.id || '');
+      if (m) maxNum = Math.max(maxNum, Number(m[1]));
+    }
+    return `PARI-${ym}-${String(maxNum + 1).padStart(6, '0')}`;
+  }
 }
 
 async function sbGenerateScratchCardCode(): Promise<string> {
-  return sbRequest<string>('rpc/generate_pari_scratch_card_code', {
-    method: 'POST',
-    body: {},
-  });
+  try {
+    return await sbRequest<string>('rpc/generate_pari_scratch_card_code', {
+      method: 'POST',
+      body: {},
+    });
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    const ym = getKolkataYearMonth();
+    return `PARISC-${ym}-${crypto.randomInt(100000, 999999)}`;
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -416,7 +661,7 @@ function mapCoupon(r: DbCouponRow): Coupon {
     status: computedStatus,
     terms:
       r.terms ||
-      `Valid at Pari Collection offline boutique on minimum purchase of ₹${r.min_spend}. Single-use per bill.`,
+      `Valid at Pari Collection offline store on minimum purchase of ₹${r.min_spend}. Single-use per bill.`,
     scratched: Boolean(r.scratched),
     scratchedAt: r.scratched_at,
     redeemed: Boolean(r.redeemed),
@@ -501,7 +746,7 @@ function mapCampaign(r: DbCampaignRow): Campaign {
     discountValue: Number(r.discount_value ?? 100),
     minimumPurchase: Number(r.minimum_purchase ?? 999),
     maximumDiscount: Number(r.maximum_discount ?? 150),
-    terms: r.terms || 'Valid at Pari Collection offline boutique only.',
+    terms: r.terms || 'Valid at Pari Collection offline store only.',
     startDate: r.start_date || r.created_at.slice(0, 10),
     expiryDate: r.expiry_date || todayISO(Number(r.expiry_days || 14)),
     expiryDays: Number(r.expiry_days),
@@ -580,7 +825,7 @@ function mapAudit(r: DbAuditRow): AuditLog {
 }
 
 async function appendAudit(actor: string, action: string, target: string, details: string): Promise<void> {
-  await sbRequest('audit_logs', {
+  await sbRequestSafe('audit_logs', null, {
     method: 'POST',
     body: {
       id: `LOG-${Date.now()}-${crypto.randomInt(100, 999)}`,
@@ -593,7 +838,7 @@ async function appendAudit(actor: string, action: string, target: string, detail
 }
 
 async function getSettingsRow(): Promise<DbSettingsRow | undefined> {
-  const rows = await sbRequest<DbSettingsRow[]>('store_settings?id=eq.1&limit=1');
+  const rows = await sbRequestSafe<DbSettingsRow[]>('store_settings?id=eq.1&limit=1', []);
   return rows[0];
 }
 
@@ -603,8 +848,8 @@ async function getSettingsRow(): Promise<DbSettingsRow | undefined> {
 export async function sbGetPublicConfig(): Promise<PublicConfig> {
   const [settingsRow, campaigns, customers] = await Promise.all([
     getSettingsRow(),
-    sbRequest<DbCampaignRow[]>('campaigns?active=eq.true&order=created_at.desc'),
-    sbRequest<Array<{ id: string }>>('customers?select=id'),
+    sbRequestSafe<DbCampaignRow[]>('campaigns?active=eq.true&order=created_at.desc', []),
+    sbRequestSafe<Array<{ id: string }>>('customers?select=id', []),
   ]);
   const settings = mapSettings(settingsRow);
   const today = todayISO(0);
@@ -661,39 +906,28 @@ export async function sbRegisterClubCustomer(input: {
 
   if (existingRows[0]) {
     isReturning = true;
-    const updated = await sbRequest<DbCustomerRow[]>(
-      `customers?id=eq.${encodeURIComponent(existingRows[0].id)}`,
-      {
-        method: 'PATCH',
-        prefer: 'return=representation',
-        body: {
-          name: cleanName,
-          city: input.city?.trim() || existingRows[0].city,
-          birthday: input.birthday?.trim() || existingRows[0].birthday,
-          favorite_category: input.favoriteCategory?.trim() || existingRows[0].favorite_category,
-          whatsapp_opt_in: Boolean(input.whatsappOptIn),
-          last_visit_at: new Date().toISOString(),
-        },
-      }
-    );
-    customerRow = updated[0];
+    const updated = await patchCustomerSafe(`customers?id=eq.${encodeURIComponent(existingRows[0].id)}`, {
+      name: cleanName,
+      city: input.city?.trim() || existingRows[0].city,
+      birthday: input.birthday?.trim() || existingRows[0].birthday,
+      favorite_category: input.favoriteCategory?.trim() || existingRows[0].favorite_category,
+      whatsapp_opt_in: Boolean(input.whatsappOptIn),
+      last_visit_at: new Date().toISOString(),
+    });
+    customerRow = updated[0] || existingRows[0];
   } else {
     const newId = await sbGenerateCustomerId();
-    const inserted = await sbRequest<DbCustomerRow[]>('customers', {
-      method: 'POST',
-      prefer: 'return=representation',
-      body: {
-        id: newId,
-        name: cleanName,
-        phone: cleanPhone,
-        city: input.city?.trim() || '',
-        birthday: input.birthday?.trim() || '',
-        favorite_category: input.favoriteCategory?.trim() || 'Ethnic & Festive Wear',
-        whatsapp_opt_in: Boolean(input.whatsappOptIn),
-        segment: 'New',
-        total_spent: 0,
-        visit_count: 0,
-      },
+    const inserted = await insertCustomerSafe({
+      id: newId,
+      name: cleanName,
+      phone: cleanPhone,
+      city: input.city?.trim() || '',
+      birthday: input.birthday?.trim() || '',
+      favorite_category: input.favoriteCategory?.trim() || 'Ethnic & Festive Wear',
+      whatsapp_opt_in: Boolean(input.whatsappOptIn),
+      segment: 'New',
+      total_spent: 0,
+      visit_count: 0,
     });
     customerRow = inserted[0];
   }
@@ -708,7 +942,7 @@ export async function sbRegisterClubCustomer(input: {
 
   const [settingsRow, activeCampaigns] = await Promise.all([
     getSettingsRow(),
-    sbRequest<DbCampaignRow[]>('campaigns?active=eq.true&limit=1'),
+    sbRequestSafe<DbCampaignRow[]>('campaigns?active=eq.true&limit=1', []),
   ]);
   const settings = mapSettings(settingsRow);
   const activeCamp = activeCampaigns[0];
@@ -716,28 +950,24 @@ export async function sbRegisterClubCustomer(input: {
   const expiryDays = activeCamp?.expiry_days || settings.defaultExpiryDays || 14;
   const code = `PARI-${crypto.randomInt(100000, 999999)}`;
 
-  const createdCoupon = await sbRequest<DbCouponRow[]>('coupons', {
-    method: 'POST',
-    prefer: 'return=representation',
-    body: {
-      code,
-      customer_id: customerRow.id,
-      customer_name: customerRow.name,
-      customer_phone: customerRow.phone,
-      reward_id: reward.id,
-      reward_title: reward.title,
-      short_label: reward.shortLabel,
-      min_spend: reward.minSpend,
-      issued_at: today,
-      expiry_date: todayISO(expiryDays),
-      scratched: false,
-      redeemed: false,
-      campaign_id: activeCamp?.id || 'CMP-QR-CLUB',
-    },
+  const createdCoupon = await insertCouponSafe({
+    code,
+    customer_id: customerRow.id,
+    customer_name: customerRow.name,
+    customer_phone: customerRow.phone,
+    reward_id: reward.id,
+    reward_title: reward.title,
+    short_label: reward.shortLabel,
+    min_spend: reward.minSpend,
+    issued_at: today,
+    expiry_date: todayISO(expiryDays),
+    scratched: false,
+    redeemed: false,
+    campaign_id: activeCamp?.id || 'CMP-QR-CLUB',
   });
 
   if (activeCamp) {
-    await sbRequest(`campaigns?id=eq.${encodeURIComponent(activeCamp.id)}`, {
+    await sbRequestSafe(`campaigns?id=eq.${encodeURIComponent(activeCamp.id)}`, null, {
       method: 'PATCH',
       body: { issued_count: Number(activeCamp.issued_count || 0) + 1 },
     });
@@ -960,20 +1190,16 @@ export async function sbGetAdminDashboardData(): Promise<AdminDashboardData> {
     settingsRow,
     auditRows,
   ] = await Promise.all([
-    sbRequest<DbCustomerRow[]>('customers?order=created_at.desc'),
-    sbRequest<DbCouponRow[]>('coupons?order=created_at.desc'),
-    sbRequest<DbScratchCardRow[]>('scratch_cards?order=issued_at.desc').catch(() => [] as DbScratchCardRow[]),
-    sbRequest<DbRedemptionRow[]>('scratch_redemptions?order=redeemed_at.desc').catch(() => [] as DbRedemptionRow[]),
-    sbRequest<DbPurchaseRow[]>('purchases?order=created_at.desc'),
-    sbRequest<DbCampaignRow[]>('campaigns?order=created_at.desc'),
-    sbRequest<DbNotificationRow[]>('notifications?order=created_at.desc&limit=120').catch(
-      () => [] as DbNotificationRow[]
-    ),
-    sbRequest<DbNewsletterRow[]>('newsletter_subscriptions?order=created_at.desc').catch(
-      () => [] as DbNewsletterRow[]
-    ),
+    sbRequestSafe<DbCustomerRow[]>('customers?order=created_at.desc', []),
+    sbRequestSafe<DbCouponRow[]>('coupons?order=created_at.desc', []),
+    sbRequestSafe<DbScratchCardRow[]>('scratch_cards?order=issued_at.desc', []),
+    sbRequestSafe<DbRedemptionRow[]>('scratch_redemptions?order=redeemed_at.desc', []),
+    sbRequestSafe<DbPurchaseRow[]>('purchases?order=created_at.desc', []),
+    sbRequestSafe<DbCampaignRow[]>('campaigns?order=created_at.desc', []),
+    sbRequestSafe<DbNotificationRow[]>('notifications?order=created_at.desc&limit=120', []),
+    sbRequestSafe<DbNewsletterRow[]>('newsletter_subscriptions?order=created_at.desc', []),
     getSettingsRow(),
-    sbRequest<DbAuditRow[]>('audit_logs?order=created_at.desc&limit=80'),
+    sbRequestSafe<DbAuditRow[]>('audit_logs?order=created_at.desc&limit=80', []),
   ]);
 
   const customers = customerRows.map(mapCustomer);
@@ -1068,7 +1294,7 @@ export async function sbAdminIssueCoupon(input: {
 }): Promise<Coupon> {
   const reward = getRewardById(input.rewardId);
   const cleanPhone = (input.customerPhone || '').replace(/\D/g, '');
-  let cleanName = input.customerName.trim() || 'Boutique Guest';
+  let cleanName = input.customerName.trim() || 'Store Guest';
 
   let customerId = input.customerId?.trim() || 'GUEST';
   if (customerId !== 'GUEST') {
@@ -1084,16 +1310,12 @@ export async function sbAdminIssueCoupon(input: {
       customerId = found[0].id;
     } else {
       const newCustomerId = await sbGenerateCustomerId();
-      const inserted = await sbRequest<DbCustomerRow[]>('customers', {
-        method: 'POST',
-        prefer: 'return=representation',
-        body: {
-          id: newCustomerId,
-          name: cleanName,
-          phone: cleanPhone,
-          whatsapp_opt_in: true,
-          segment: 'New',
-        },
+      const inserted = await insertCustomerSafe({
+        id: newCustomerId,
+        name: cleanName,
+        phone: cleanPhone,
+        whatsapp_opt_in: true,
+        segment: 'New',
       });
       customerId = inserted[0].id;
     }
@@ -1109,35 +1331,31 @@ export async function sbAdminIssueCoupon(input: {
       ? input.maximumDiscount
       : reward.maxDiscount ?? 150;
 
-  const insertedCoupon = await sbRequest<DbCouponRow[]>('coupons', {
-    method: 'POST',
-    prefer: 'return=representation',
-    body: {
-      code,
-      coupon_code: code,
-      customer_id: customerId,
-      customer_name: cleanName,
-      customer_phone: cleanPhone,
-      reward_id: reward.id,
-      reward_title: input.title?.trim() || reward.title,
-      title: input.title?.trim() || reward.title,
-      short_label: reward.shortLabel,
-      discount_type: input.discountType || reward.discountType || 'flat',
-      discount_value: input.discountValue ?? reward.discountValue ?? 100,
-      min_spend: minSpend,
-      minimum_purchase: minSpend,
-      maximum_discount: maxDiscount,
-      issued_at: todayISO(0),
-      issue_date: todayISO(0),
-      expiry_date: expiry,
-      status: 'Active',
-      terms:
-        input.terms?.trim() ||
-        `Valid at Pari Collection offline boutique on minimum purchase of ₹${minSpend}. Single-use per bill.`,
-      scratched: false,
-      redeemed: false,
-      campaign_id: campaignId,
-    },
+  const insertedCoupon = await insertCouponSafe({
+    code,
+    coupon_code: code,
+    customer_id: customerId,
+    customer_name: cleanName,
+    customer_phone: cleanPhone,
+    reward_id: reward.id,
+    reward_title: input.title?.trim() || reward.title,
+    title: input.title?.trim() || reward.title,
+    short_label: reward.shortLabel,
+    discount_type: input.discountType || reward.discountType || 'flat',
+    discount_value: input.discountValue ?? reward.discountValue ?? 100,
+    min_spend: minSpend,
+    minimum_purchase: minSpend,
+    maximum_discount: maxDiscount,
+    issued_at: todayISO(0),
+    issue_date: todayISO(0),
+    expiry_date: expiry,
+    status: 'Active',
+    terms:
+      input.terms?.trim() ||
+      `Valid at Pari Collection offline store on minimum purchase of ₹${minSpend}. Single-use per bill.`,
+    scratched: false,
+    redeemed: false,
+    campaign_id: campaignId,
   });
 
   if (customerId !== 'GUEST') {
@@ -1220,7 +1438,7 @@ export async function sbAdminBulkIssueScratchCards(input: {
 }): Promise<{ issued: ScratchCard[] }> {
   const [settingsRow, customerRows] = await Promise.all([
     getSettingsRow(),
-    sbRequest<DbCustomerRow[]>('customers?is_blocked=eq.false&order=created_at.desc'),
+    fetchActiveCustomersSafe(),
   ]);
   const settings = mapSettings(settingsRow);
   const expiry =
@@ -1396,27 +1614,27 @@ export async function sbAdminSetCustomerBlocked(
   isBlocked: boolean,
   actor: string
 ): Promise<Customer> {
-  const updated = await sbRequest<DbCustomerRow[]>(
-    `customers?id=eq.${encodeURIComponent(customerId)}`,
-    {
-      method: 'PATCH',
-      prefer: 'return=representation',
-      body: { is_blocked: Boolean(isBlocked) },
-    }
-  );
-  if (!updated[0]) throw new Error('Customer not found.');
-  await sbRequest(`profiles?customer_id=eq.${encodeURIComponent(customerId)}`, {
+  const updated = await patchCustomerSafe(`customers?id=eq.${encodeURIComponent(customerId)}`, {
+    is_blocked: Boolean(isBlocked),
+  });
+  let customerRow = updated[0];
+  if (!customerRow) {
+    const existing = await sbRequest<DbCustomerRow[]>(`customers?id=eq.${encodeURIComponent(customerId)}&limit=1`);
+    if (!existing[0]) throw new Error('Customer not found.');
+    customerRow = existing[0];
+  }
+  await sbRequestSafe(`profiles?customer_id=eq.${encodeURIComponent(customerId)}`, null, {
     method: 'PATCH',
     body: { is_blocked: Boolean(isBlocked) },
-  }).catch(() => undefined);
+  });
 
   await appendAudit(
     actor,
     isBlocked ? 'CUSTOMER_BLOCKED' : 'CUSTOMER_ACTIVATED',
     customerId,
-    `${updated[0].name} marked ${isBlocked ? 'Blocked' : 'Active'}`
+    `${customerRow.name} marked ${isBlocked ? 'Blocked' : 'Active'}`
   );
-  return mapCustomer(updated[0]);
+  return mapCustomer(customerRow);
 }
 
 export async function sbAdminBulkIssueCoupons(input: {
@@ -1502,11 +1720,7 @@ export async function sbAdminBulkIssueCoupons(input: {
     return { issued: [], skippedCount };
   }
 
-  const inserted = await sbRequest<DbCouponRow[]>('coupons', {
-    method: 'POST',
-    prefer: 'return=representation',
-    body: rowsToInsert,
-  });
+  const inserted = await insertCouponSafe(rowsToInsert);
 
   await sbRequest('notifications', {
     method: 'POST',
@@ -1668,20 +1882,16 @@ export async function sbAdminVerifyAndRedeemCoupon(input: {
   const nowIso = new Date().toISOString();
 
   // Atomic single-use lock: only updates if redeemed=false in PostgreSQL
-  const updatedRows = await sbRequest<DbCouponRow[]>(
+  const updatedRows = await patchCouponSafe(
     `coupons?code=eq.${encodeURIComponent(normalized)}&redeemed=eq.false`,
     {
-      method: 'PATCH',
-      prefer: 'return=representation',
-      body: {
-        scratched: true,
-        scratched_at: coupon.scratchedAt || nowIso,
-        redeemed: true,
-        status: 'Used',
-        redeemed_at: nowIso,
-        redeemed_by: staff,
-        bill_amount: bill,
-      },
+      scratched: true,
+      scratched_at: coupon.scratchedAt || nowIso,
+      redeemed: true,
+      status: 'Used',
+      redeemed_at: nowIso,
+      redeemed_by: staff,
+      bill_amount: bill,
     }
   );
 
@@ -1711,7 +1921,7 @@ export async function sbAdminVerifyAndRedeemCoupon(input: {
     await sbPushNotification(
       coupon.customerId,
       'Reward Earned',
-      `Coupon ${coupon.code} (${coupon.shortLabel}) redeemed on your ₹${bill} boutique bill.`,
+      `Coupon ${coupon.code} (${coupon.shortLabel}) redeemed on your ₹${bill} store bill.`,
       'reward'
     );
   }
@@ -1748,13 +1958,9 @@ export async function sbAdminUpdateCoupon(input: {
     patch.minimum_purchase = reward.minSpend;
   }
 
-  const updated = await sbRequest<DbCouponRow[]>(
+  const updated = await patchCouponSafe(
     `coupons?code=eq.${encodeURIComponent(normalized)}`,
-    {
-      method: 'PATCH',
-      prefer: 'return=representation',
-      body: patch,
-    }
+    patch
   );
   await appendAudit(input.actor, 'COUPON_UPDATED', normalized, `Updated coupon record`);
   return mapCoupon(updated[0]);
@@ -1785,16 +1991,12 @@ export async function sbAdminRecordPurchase(input: {
   let customerRow = foundCustomers[0];
   if (!customerRow) {
     const newCustomerId = await sbGenerateCustomerId();
-    const created = await sbRequest<DbCustomerRow[]>('customers', {
-      method: 'POST',
-      prefer: 'return=representation',
-      body: {
-        id: newCustomerId,
-        name: input.customerName?.trim() || 'Walk-in Customer',
-        phone: cleanPhone,
-        whatsapp_opt_in: true,
-        segment: 'New',
-      },
+    const created = await insertCustomerSafe({
+      id: newCustomerId,
+      name: input.customerName?.trim() || 'Walk-in Customer',
+      phone: cleanPhone,
+      whatsapp_opt_in: true,
+      segment: 'New',
     });
     customerRow = created[0];
   }
@@ -1812,20 +2014,16 @@ export async function sbAdminRecordPurchase(input: {
     if (amount < cp.min_spend) throw new Error(`Coupon ${codeNorm} requires minimum bill ₹${cp.min_spend}.`);
 
     const nowIso = new Date().toISOString();
-    const locked = await sbRequest<DbCouponRow[]>(
+    const locked = await patchCouponSafe(
       `coupons?code=eq.${encodeURIComponent(codeNorm)}&redeemed=eq.false`,
       {
-        method: 'PATCH',
-        prefer: 'return=representation',
-        body: {
-          scratched: true,
-          scratched_at: cp.scratched_at || nowIso,
-          redeemed: true,
-          status: 'Used',
-          redeemed_at: nowIso,
-          redeemed_by: input.staffName.trim() || 'Billing Counter',
-          bill_amount: amount,
-        },
+        scratched: true,
+        scratched_at: cp.scratched_at || nowIso,
+        redeemed: true,
+        status: 'Used',
+        redeemed_at: nowIso,
+        redeemed_by: input.staffName.trim() || 'Billing Counter',
+        bill_amount: amount,
       }
     );
     if (!locked[0]) throw new Error(`Coupon ${codeNorm} was already redeemed.`);
@@ -1860,27 +2058,23 @@ export async function sbAdminRecordPurchase(input: {
   const rewardsEarned =
     input.rewardsEarned?.trim() ||
     (discountApplied > 0 ? `₹${discountApplied} Coupon Savings` : 'Prime Loyalty Visit');
-  const itemsSummary = input.itemsSummary.trim() || 'Boutique Purchase';
+  const itemsSummary = input.itemsSummary.trim() || 'Store Purchase';
 
-  const insertedPurchase = await sbRequest<DbPurchaseRow[]>('purchases', {
-    method: 'POST',
-    prefer: 'return=representation',
-    body: {
-      id: purchaseId,
-      customer_id: customerRow.id,
-      customer_name: customerRow.name,
-      customer_phone: customerRow.phone,
-      invoice_number: invoiceNumber,
-      purchase_amount: amount,
-      amount: netPaid,
-      final_amount: netPaid,
-      items_summary: itemsSummary,
-      coupon_code: appliedCode,
-      discount_applied: discountApplied,
-      discount_amount: discountApplied,
-      rewards_earned: rewardsEarned,
-      recorded_by: input.staffName.trim() || 'Billing Counter',
-    },
+  const insertedPurchase = await insertPurchaseSafe({
+    id: purchaseId,
+    customer_id: customerRow.id,
+    customer_name: customerRow.name,
+    customer_phone: customerRow.phone,
+    invoice_number: invoiceNumber,
+    purchase_amount: amount,
+    amount: netPaid,
+    final_amount: netPaid,
+    items_summary: itemsSummary,
+    coupon_code: appliedCode,
+    discount_applied: discountApplied,
+    discount_amount: discountApplied,
+    rewards_earned: rewardsEarned,
+    recorded_by: input.staffName.trim() || 'Billing Counter',
   });
 
   await sbPushNotification(
@@ -1918,35 +2112,31 @@ export async function sbAdminCreateCampaign(input: {
   const title = input.title?.trim() || input.name.trim();
   const description = input.description?.trim() || reward.note;
 
-  const inserted = await sbRequest<DbCampaignRow[]>('campaigns', {
-    method: 'POST',
-    prefer: 'return=representation',
-    body: {
-      id,
-      name: input.name.trim(),
-      title,
-      description,
-      category: input.category || 'Festival',
-      channel: input.channel,
-      default_reward_id: input.defaultRewardId,
-      discount_type: reward.discountType || 'flat',
-      discount_value: reward.discountValue ?? 100,
-      minimum_purchase: reward.minSpend,
-      maximum_discount: reward.maxDiscount ?? 150,
-      start_date: todayISO(0),
-      expiry_date: todayISO(days),
-      expiry_days: days,
-      active: true,
-      status: 'Active',
-      allow_duplicate_claim: Boolean(input.allowDuplicateClaim),
-      target_segment: input.targetSegment || 'ALL',
-    },
+  const inserted = await insertCampaignSafe({
+    id,
+    name: input.name.trim(),
+    title,
+    description,
+    category: input.category || 'Festival',
+    channel: input.channel,
+    default_reward_id: input.defaultRewardId,
+    discount_type: reward.discountType || 'flat',
+    discount_value: reward.discountValue ?? 100,
+    minimum_purchase: reward.minSpend,
+    maximum_discount: reward.maxDiscount ?? 150,
+    start_date: todayISO(0),
+    expiry_date: todayISO(days),
+    expiry_days: days,
+    active: true,
+    status: 'Active',
+    allow_duplicate_claim: Boolean(input.allowDuplicateClaim),
+    target_segment: input.targetSegment || 'ALL',
   });
 
   if (input.notifyCustomers !== false) {
-    const custRows = await sbRequest<DbCustomerRow[]>('customers?is_blocked=eq.false');
+    const custRows = await fetchActiveCustomersSafe();
     const targets = custRows.filter(
-      (c) => !input.targetSegment || input.targetSegment === 'ALL' || c.segment === input.targetSegment
+      (c) => !c.is_blocked && (!input.targetSegment || input.targetSegment === 'ALL' || c.segment === input.targetSegment)
     );
     if (targets.length > 0) {
       await sbRequest('notifications', {
@@ -1971,13 +2161,9 @@ export async function sbAdminToggleCampaign(id: string, actor: string): Promise<
   const rows = await sbRequest<DbCampaignRow[]>(`campaigns?id=eq.${encodeURIComponent(id)}&limit=1`);
   if (!rows[0]) throw new Error('Campaign not found.');
   const nextActive = !rows[0].active;
-  const updated = await sbRequest<DbCampaignRow[]>(
+  const updated = await patchCampaignSafe(
     `campaigns?id=eq.${encodeURIComponent(id)}`,
-    {
-      method: 'PATCH',
-      prefer: 'return=representation',
-      body: { active: nextActive, status: nextActive ? 'Active' : 'Paused' },
-    }
+    { active: nextActive, status: nextActive ? 'Active' : 'Paused' }
   );
   await appendAudit(actor, 'CAMPAIGN_TOGGLED', id, `Set active=${String(nextActive)}`);
   return mapCampaign(updated[0]);
@@ -2044,7 +2230,7 @@ export async function sbAdminUpdateSettings(
     prefer: 'return=representation',
     body: patch,
   });
-  await appendAudit(actor, 'SETTINGS_UPDATED', 'Store Settings', 'Updated boutique profile & footer settings');
+  await appendAudit(actor, 'SETTINGS_UPDATED', 'Store Settings', 'Updated store profile & footer settings');
   return mapSettings(updated[0]);
 }
 
@@ -2184,44 +2370,73 @@ export function sbGetGoogleOAuthUrl(redirectTo: string): string {
   return `${cfg.baseUrl}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(redirectTo)}`;
 }
 
+function buildSyntheticProfileRow(
+  customer: DbCustomerRow,
+  authUserId: string | null,
+  email: string,
+  meta?: { full_name?: string; name?: string; whatsapp_number?: string; membership_level?: string }
+): DbProfileRow {
+  return {
+    id: customer.id,
+    auth_user_id: authUserId,
+    customer_id: customer.id,
+    full_name: customer.name || meta?.full_name || meta?.name || 'Prime Member',
+    whatsapp_number: customer.phone || meta?.whatsapp_number || '',
+    email: email || customer.email || '',
+    membership_level:
+      (meta?.membership_level as CustomerSegment | undefined) || customer.segment || 'New',
+    is_blocked: Boolean(customer.is_blocked),
+    whatsapp_verified: customer.whatsapp_verified !== false,
+    created_at: customer.created_at || new Date().toISOString(),
+  };
+}
+
 async function ensureProfileForCustomer(
   customer: DbCustomerRow,
   authUserId: string | null,
-  email: string
+  email: string,
+  meta?: { full_name?: string; name?: string; whatsapp_number?: string; membership_level?: string }
 ): Promise<DbProfileRow> {
-  const existingByCust = await sbRequest<DbProfileRow[]>(
-    `profiles?customer_id=eq.${encodeURIComponent(customer.id)}&limit=1`
-  );
-  if (existingByCust[0]) {
-    if (authUserId && !existingByCust[0].auth_user_id) {
-      const patched = await sbRequest<DbProfileRow[]>(
-        `profiles?id=eq.${encodeURIComponent(existingByCust[0].id)}`,
-        {
-          method: 'PATCH',
-          prefer: 'return=representation',
-          body: { auth_user_id: authUserId, email: email || existingByCust[0].email },
-        }
-      );
-      return patched[0];
+  try {
+    const existingByCust = await sbRequest<DbProfileRow[]>(
+      `profiles?customer_id=eq.${encodeURIComponent(customer.id)}&limit=1`
+    );
+    if (existingByCust[0]) {
+      if (authUserId && !existingByCust[0].auth_user_id) {
+        const patched = await sbRequest<DbProfileRow[]>(
+          `profiles?id=eq.${encodeURIComponent(existingByCust[0].id)}`,
+          {
+            method: 'PATCH',
+            prefer: 'return=representation',
+            body: { auth_user_id: authUserId, email: email || existingByCust[0].email },
+          }
+        );
+        return patched[0] || existingByCust[0];
+      }
+      return existingByCust[0];
     }
-    return existingByCust[0];
-  }
 
-  const inserted = await sbRequest<DbProfileRow[]>('profiles', {
-    method: 'POST',
-    prefer: 'return=representation',
-    body: {
-      auth_user_id: authUserId,
-      customer_id: customer.id,
-      full_name: customer.name,
-      whatsapp_number: customer.phone,
-      email: email || customer.email || '',
-      membership_level: customer.segment || 'New',
-      is_blocked: Boolean(customer.is_blocked),
-      whatsapp_verified: true,
-    },
-  });
-  return inserted[0];
+    const inserted = await sbRequest<DbProfileRow[]>('profiles', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body: {
+        auth_user_id: authUserId,
+        customer_id: customer.id,
+        full_name: customer.name,
+        whatsapp_number: customer.phone,
+        email: email || customer.email || '',
+        membership_level: customer.segment || 'New',
+        is_blocked: Boolean(customer.is_blocked),
+        whatsapp_verified: true,
+      },
+    });
+    return inserted[0] || buildSyntheticProfileRow(customer, authUserId, email, meta);
+  } catch (err) {
+    if (isSchemaCacheMissingError(err)) {
+      return buildSyntheticProfileRow(customer, authUserId, email, meta);
+    }
+    throw err;
+  }
 }
 
 export async function sbCustomerRegisterAuth(input: {
@@ -2245,8 +2460,9 @@ export async function sbCustomerRegisterAuth(input: {
   }
 
   const authEmail = cleanEmail || `${cleanPhone}@member.paricollection.local`;
-  const existingProfiles = await sbRequest<DbProfileRow[]>(
-    `profiles?whatsapp_number=eq.${encodeURIComponent(cleanPhone)}&limit=1`
+  const existingProfiles = await sbRequestSafe<DbProfileRow[]>(
+    `profiles?whatsapp_number=eq.${encodeURIComponent(cleanPhone)}&limit=1`,
+    []
   );
   if (existingProfiles[0]?.auth_user_id) {
     throw new Error('An account with this WhatsApp number already exists. Please sign in.');
@@ -2254,6 +2470,7 @@ export async function sbCustomerRegisterAuth(input: {
 
   // Create Supabase Auth user via Admin API (auto-confirmed) or fallback to public signup
   let authUserId: string | null = null;
+  let accessToken = '';
   try {
     const created = await sbAuthRequest<{ id?: string; user?: { id: string } }>('admin/users', {
       method: 'POST',
@@ -2265,16 +2482,29 @@ export async function sbCustomerRegisterAuth(input: {
       },
     });
     authUserId = created.id || created.user?.id || null;
-  } catch {
-    const signed = await sbAuthRequest<{ user?: { id: string } }>('signup', {
-      method: 'POST',
-      body: {
-        email: authEmail,
-        password: input.password,
-        data: { full_name: fullName, whatsapp_number: cleanPhone },
-      },
-    });
-    authUserId = signed.user?.id || null;
+  } catch (adminErr) {
+    try {
+      const signed = await sbAuthRequest<{
+        access_token?: string;
+        session?: { access_token?: string };
+        user?: { id: string };
+      }>('signup', {
+        method: 'POST',
+        body: {
+          email: authEmail,
+          password: input.password,
+          data: { full_name: fullName, whatsapp_number: cleanPhone },
+        },
+      });
+      authUserId = signed.user?.id || null;
+      accessToken = signed.access_token || signed.session?.access_token || '';
+    } catch (signupErr) {
+      const msg = signupErr instanceof Error ? signupErr.message : String(adminErr);
+      if (/already registered|already exists/i.test(msg)) {
+        throw new Error('An account with this email or WhatsApp number already exists. Please sign in.');
+      }
+      throw signupErr;
+    }
   }
 
   const existingCusts = await sbRequest<DbCustomerRow[]>(
@@ -2283,38 +2513,71 @@ export async function sbCustomerRegisterAuth(input: {
   let custRow = existingCusts[0];
   if (custRow) {
     if (custRow.is_blocked) throw new Error('This account has been deactivated. Contact store support.');
-    const patched = await sbRequest<DbCustomerRow[]>(`customers?id=eq.${encodeURIComponent(custRow.id)}`, {
-      method: 'PATCH',
-      prefer: 'return=representation',
-      body: { name: fullName, email: cleanEmail || custRow.email || '' },
+    const patched = await patchCustomerSafe(`customers?id=eq.${encodeURIComponent(custRow.id)}`, {
+      name: fullName,
+      email: cleanEmail || custRow.email || '',
     });
-    custRow = patched[0];
+    custRow = patched[0] || { ...custRow, name: fullName, email: cleanEmail || custRow.email || '' };
   } else {
     const newCustomerId = await sbGenerateCustomerId();
-    const inserted = await sbRequest<DbCustomerRow[]>('customers', {
-      method: 'POST',
-      prefer: 'return=representation',
-      body: {
-        id: newCustomerId,
-        name: fullName,
-        phone: cleanPhone,
-        email: cleanEmail,
-        favorite_category: 'Female',
-        whatsapp_opt_in: true,
-        whatsapp_verified: true,
-        segment: 'New',
-        is_blocked: false,
-      },
+    const inserted = await insertCustomerSafe({
+      id: newCustomerId,
+      name: fullName,
+      phone: cleanPhone,
+      email: cleanEmail,
+      favorite_category: 'Female',
+      whatsapp_opt_in: true,
+      whatsapp_verified: true,
+      segment: 'New',
+      is_blocked: false,
     });
     custRow = inserted[0];
   }
 
-  const profileRow = await ensureProfileForCustomer(custRow, authUserId, cleanEmail);
+  if (!accessToken) {
+    try {
+      const tokenRes = await sbAuthRequest<{ access_token: string }>('token?grant_type=password', {
+        method: 'POST',
+        body: { email: authEmail, password: input.password },
+      });
+      accessToken = tokenRes.access_token;
+    } catch (tokenErr) {
+      const msg = tokenErr instanceof Error ? tokenErr.message : '';
+      if (/confirm/i.test(msg)) {
+        throw new Error('Account created! Please confirm your email from your inbox, then sign in.');
+      }
+      throw tokenErr;
+    }
+  }
+
+  // Sync Customer ID & profile details into Supabase Auth user_metadata as durable backup
+  if (accessToken) {
+    await sbAuthRequest('user', {
+      method: 'PUT',
+      userBearerToken: accessToken,
+      body: {
+        data: {
+          full_name: fullName,
+          whatsapp_number: cleanPhone,
+          customer_id: custRow.id,
+          membership_level: custRow.segment || 'New',
+          email: cleanEmail,
+        },
+      },
+    }).catch(() => undefined);
+  }
+
+  const profileRow = await ensureProfileForCustomer(custRow, authUserId, cleanEmail, {
+    full_name: fullName,
+    whatsapp_number: cleanPhone,
+    membership_level: custRow.segment || 'New',
+  });
 
   // Welcome pre-assigned scratch card
-  const existingCards = await sbRequest<DbScratchCardRow[]>(
-    `scratch_cards?customer_id=eq.${encodeURIComponent(custRow.id)}&limit=1`
-  ).catch(() => [] as DbScratchCardRow[]);
+  const existingCards = await sbRequestSafe<DbScratchCardRow[]>(
+    `scratch_cards?customer_id=eq.${encodeURIComponent(custRow.id)}&limit=1`,
+    []
+  );
   if (!existingCards[0]) {
     await sbAdminIssueScratchCard({
       customerId: custRow.id,
@@ -2323,12 +2586,7 @@ export async function sbCustomerRegisterAuth(input: {
     }).catch(() => undefined);
   }
 
-  const tokenRes = await sbAuthRequest<{ access_token: string }>('token?grant_type=password', {
-    method: 'POST',
-    body: { email: authEmail, password: input.password },
-  });
-
-  return { token: tokenRes.access_token, profile: mapProfile(profileRow, custRow) };
+  return { token: accessToken, profile: mapProfile(profileRow, custRow) };
 }
 
 export async function sbCustomerLoginAuth(input: {
@@ -2343,10 +2601,17 @@ export async function sbCustomerLoginAuth(input: {
     if (!/^[6-9]\d{9}$/.test(digits)) {
       throw new Error('Enter a valid email address or 10-digit WhatsApp number.');
     }
-    const profs = await sbRequest<DbProfileRow[]>(
-      `profiles?whatsapp_number=eq.${encodeURIComponent(digits)}&limit=1`
+    const profs = await sbRequestSafe<DbProfileRow[]>(
+      `profiles?whatsapp_number=eq.${encodeURIComponent(digits)}&limit=1`,
+      []
     );
-    email = profs[0]?.email?.trim() || `${digits}@member.paricollection.local`;
+    const custs = !profs[0]
+      ? await sbRequestSafe<DbCustomerRow[]>(
+          `customers?phone=eq.${encodeURIComponent(digits)}&limit=1`,
+          []
+        )
+      : [];
+    email = profs[0]?.email?.trim() || custs[0]?.email?.trim() || `${digits}@member.paricollection.local`;
   }
 
   const tokenRes = await sbAuthRequest<{ access_token: string; user: { id: string } }>(
@@ -2365,59 +2630,74 @@ export async function sbResolveCustomerFromBearer(accessToken: string): Promise<
   const user = await sbAuthRequest<{
     id: string;
     email?: string;
-    user_metadata?: { full_name?: string; name?: string; whatsapp_number?: string };
+    user_metadata?: {
+      full_name?: string;
+      name?: string;
+      whatsapp_number?: string;
+      customer_id?: string;
+      membership_level?: string;
+      email?: string;
+    };
   }>('user', { userBearerToken: accessToken });
 
-  const profiles = await sbRequest<DbProfileRow[]>(
-    `profiles?auth_user_id=eq.${encodeURIComponent(user.id)}&limit=1`
+  const profiles = await sbRequestSafe<DbProfileRow[]>(
+    `profiles?auth_user_id=eq.${encodeURIComponent(user.id)}&limit=1`,
+    []
   );
   let profileRow = profiles[0];
   let custRow: DbCustomerRow | undefined;
 
   if (!profileRow) {
-    const userEmail = (user.email || '').trim().toLowerCase();
+    const rawUserEmail = (user.email || '').trim().toLowerCase();
+    const userEmail = rawUserEmail.endsWith('@member.paricollection.local')
+      ? (user.user_metadata?.email || '').trim().toLowerCase()
+      : rawUserEmail;
+    const metaCustId = (user.user_metadata?.customer_id || '').trim();
     const metaPhone = (user.user_metadata?.whatsapp_number || '').replace(/\D/g, '');
-    if (userEmail) {
-      const byEmail = await sbRequest<DbCustomerRow[]>(
-        `customers?email=eq.${encodeURIComponent(userEmail)}&limit=1`
+
+    if (metaCustId) {
+      const byCustId = await sbRequestSafe<DbCustomerRow[]>(
+        `customers?id=eq.${encodeURIComponent(metaCustId)}&limit=1`,
+        []
       );
-      custRow = byEmail[0];
+      custRow = byCustId[0];
+    }
+    if (!custRow && userEmail) {
+      custRow = await findCustomerByEmailSafe(userEmail);
     }
     if (!custRow && /^[6-9]\d{9}$/.test(metaPhone)) {
-      const byPhone = await sbRequest<DbCustomerRow[]>(
-        `customers?phone=eq.${encodeURIComponent(metaPhone)}&limit=1`
+      const byPhone = await sbRequestSafe<DbCustomerRow[]>(
+        `customers?phone=eq.${encodeURIComponent(metaPhone)}&limit=1`,
+        []
       );
       custRow = byPhone[0];
     }
     if (!custRow) {
-      const newCustomerId = await sbGenerateCustomerId();
+      const newCustomerId = metaCustId || (await sbGenerateCustomerId());
       const tempPhone = /^[6-9]\d{9}$/.test(metaPhone) ? metaPhone : `9${Date.now().toString().slice(-9)}`;
-      const createdCust = await sbRequest<DbCustomerRow[]>('customers', {
-        method: 'POST',
-        prefer: 'return=representation',
-        body: {
-          id: newCustomerId,
-          name: user.user_metadata?.full_name || user.user_metadata?.name || 'Prime Member',
-          phone: tempPhone,
-          email: userEmail,
-          favorite_category: 'Female',
-          whatsapp_opt_in: true,
-          whatsapp_verified: false,
-          segment: 'New',
-        },
+      const createdCust = await insertCustomerSafe({
+        id: newCustomerId,
+        name: user.user_metadata?.full_name || user.user_metadata?.name || 'Prime Member',
+        phone: tempPhone,
+        email: userEmail,
+        favorite_category: 'Female',
+        whatsapp_opt_in: true,
+        whatsapp_verified: false,
+        segment: 'New',
       });
       custRow = createdCust[0];
     }
-    profileRow = await ensureProfileForCustomer(custRow, user.id, userEmail);
+    profileRow = await ensureProfileForCustomer(custRow, user.id, userEmail, user.user_metadata);
   } else {
-    const custs = await sbRequest<DbCustomerRow[]>(
-      `customers?id=eq.${encodeURIComponent(profileRow.customer_id)}&limit=1`
+    const custs = await sbRequestSafe<DbCustomerRow[]>(
+      `customers?id=eq.${encodeURIComponent(profileRow.customer_id)}&limit=1`,
+      []
     );
     custRow = custs[0];
   }
 
   if (profileRow.is_blocked || custRow?.is_blocked) {
-    throw new Error('Your account has been deactivated by store administration. Contact boutique support.');
+    throw new Error('Your account has been deactivated by store administration. Contact store support.');
   }
 
   return mapProfile(profileRow, custRow);
@@ -2447,17 +2727,23 @@ export async function sbGetCustomerPortalData(profile: CustomerProfile): Promise
 
   const [couponRows, scratchRows, purchaseRows, campaignRows, notificationRows, settingsRow] =
     await Promise.all([
-      sbRequest<DbCouponRow[]>(`coupons?customer_id=eq.${encodeURIComponent(profile.customerId)}&order=created_at.desc`),
-      sbRequest<DbScratchCardRow[]>(
-        `scratch_cards?customer_id=eq.${encodeURIComponent(profile.customerId)}&order=issued_at.desc`
-      ).catch(() => [] as DbScratchCardRow[]),
-      sbRequest<DbPurchaseRow[]>(
-        `purchases?customer_id=eq.${encodeURIComponent(profile.customerId)}&order=created_at.desc`
+      sbRequestSafe<DbCouponRow[]>(
+        `coupons?customer_id=eq.${encodeURIComponent(profile.customerId)}&order=created_at.desc`,
+        []
       ),
-      sbRequest<DbCampaignRow[]>('campaigns?active=eq.true&order=created_at.desc'),
-      sbRequest<DbNotificationRow[]>(
-        `notifications?customer_id=eq.${encodeURIComponent(profile.customerId)}&order=created_at.desc`
-      ).catch(() => [] as DbNotificationRow[]),
+      sbRequestSafe<DbScratchCardRow[]>(
+        `scratch_cards?customer_id=eq.${encodeURIComponent(profile.customerId)}&order=issued_at.desc`,
+        []
+      ),
+      sbRequestSafe<DbPurchaseRow[]>(
+        `purchases?customer_id=eq.${encodeURIComponent(profile.customerId)}&order=created_at.desc`,
+        []
+      ),
+      sbRequestSafe<DbCampaignRow[]>('campaigns?active=eq.true&order=created_at.desc', []),
+      sbRequestSafe<DbNotificationRow[]>(
+        `notifications?customer_id=eq.${encodeURIComponent(profile.customerId)}&order=created_at.desc`,
+        []
+      ),
       getSettingsRow(),
     ]);
 
@@ -2563,34 +2849,30 @@ export async function sbClaimCustomerOffer(
   const code = `PARI-${crypto.randomInt(100000, 999999)}`;
   const expiry = cmp.expiryDate || todayISO(cmp.expiryDays || 14);
 
-  const inserted = await sbRequest<DbCouponRow[]>('coupons', {
-    method: 'POST',
-    prefer: 'return=representation',
-    body: {
-      code,
-      coupon_code: code,
-      customer_id: profile.customerId,
-      customer_name: profile.fullName,
-      customer_phone: profile.whatsappNumber,
-      reward_id: reward.id,
-      reward_title: cmp.title || reward.title,
-      title: cmp.title || reward.title,
-      short_label: reward.shortLabel,
-      discount_type: cmp.discountType || reward.discountType || 'flat',
-      discount_value: cmp.discountValue ?? reward.discountValue ?? 100,
-      min_spend: cmp.minimumPurchase ?? reward.minSpend,
-      minimum_purchase: cmp.minimumPurchase ?? reward.minSpend,
-      maximum_discount: cmp.maximumDiscount ?? reward.maxDiscount ?? 150,
-      issued_at: today,
-      issue_date: today,
-      expiry_date: expiry,
-      status: 'Active',
-      terms: cmp.terms || 'Valid at Pari Collection offline boutique only.',
-      scratched: true,
-      scratched_at: new Date().toISOString(),
-      redeemed: false,
-      campaign_id: cmp.id,
-    },
+  const inserted = await insertCouponSafe({
+    code,
+    coupon_code: code,
+    customer_id: profile.customerId,
+    customer_name: profile.fullName,
+    customer_phone: profile.whatsappNumber,
+    reward_id: reward.id,
+    reward_title: cmp.title || reward.title,
+    title: cmp.title || reward.title,
+    short_label: reward.shortLabel,
+    discount_type: cmp.discountType || reward.discountType || 'flat',
+    discount_value: cmp.discountValue ?? reward.discountValue ?? 100,
+    min_spend: cmp.minimumPurchase ?? reward.minSpend,
+    minimum_purchase: cmp.minimumPurchase ?? reward.minSpend,
+    maximum_discount: cmp.maximumDiscount ?? reward.maxDiscount ?? 150,
+    issued_at: today,
+    issue_date: today,
+    expiry_date: expiry,
+    status: 'Active',
+    terms: cmp.terms || 'Valid at Pari Collection offline store only.',
+    scratched: true,
+    scratched_at: new Date().toISOString(),
+    redeemed: false,
+    campaign_id: cmp.id,
   });
 
   await sbPushNotification(
@@ -2643,22 +2925,66 @@ export async function sbUpdateCustomerProfile(
   if (input.birthday !== undefined) custPatch.birthday = input.birthday.trim();
   if (input.city !== undefined) custPatch.city = input.city.trim();
 
+  if (userBearerToken) {
+    await sbAuthRequest('user', {
+      method: 'PUT',
+      userBearerToken,
+      body: {
+        data: {
+          full_name: (profPatch.full_name as string) || profile.fullName,
+          whatsapp_number: (profPatch.whatsapp_number as string) || profile.whatsappNumber,
+          email: (profPatch.email as string) ?? profile.email,
+          customer_id: profile.customerId,
+          membership_level: profile.membershipLevel,
+        },
+      },
+    }).catch(() => undefined);
+  }
+
   const [updatedCust, updatedProf] = await Promise.all([
-    Object.keys(custPatch).length > 0
-      ? sbRequest<DbCustomerRow[]>(`customers?id=eq.${encodeURIComponent(profile.customerId)}`, {
-          method: 'PATCH',
-          prefer: 'return=representation',
-          body: custPatch,
-        })
-      : Promise.resolve([] as DbCustomerRow[]),
-    sbRequest<DbProfileRow[]>(`profiles?customer_id=eq.${encodeURIComponent(profile.customerId)}`, {
-      method: 'PATCH',
-      prefer: 'return=representation',
-      body: profPatch,
-    }),
+    patchCustomerSafe(`customers?id=eq.${encodeURIComponent(profile.customerId)}`, custPatch),
+    sbRequestSafe<DbProfileRow[]>(
+      `profiles?customer_id=eq.${encodeURIComponent(profile.customerId)}`,
+      [],
+      {
+        method: 'PATCH',
+        prefer: 'return=representation',
+        body: profPatch,
+      }
+    ),
   ]);
 
-  return mapProfile(updatedProf[0], updatedCust[0]);
+  const fallbackProf: DbProfileRow = updatedProf[0] || {
+    id: profile.id,
+    auth_user_id: null,
+    customer_id: profile.customerId,
+    full_name: (profPatch.full_name as string) || profile.fullName,
+    whatsapp_number: (profPatch.whatsapp_number as string) || profile.whatsappNumber,
+    email: (profPatch.email as string) ?? profile.email,
+    membership_level: profile.membershipLevel,
+    is_blocked: profile.isBlocked,
+    whatsapp_verified: profile.whatsappVerified,
+    created_at: profile.createdAt,
+  };
+  const fallbackCust: DbCustomerRow | undefined = updatedCust[0] || {
+    id: profile.customerId,
+    name: (custPatch.name as string) || profile.fullName,
+    phone: (custPatch.phone as string) || profile.whatsappNumber,
+    email: (custPatch.email as string) ?? profile.email,
+    city: (custPatch.city as string) ?? (profile.city || ''),
+    birthday: (custPatch.birthday as string) ?? (profile.birthday || ''),
+    favorite_category: 'Female',
+    whatsapp_opt_in: true,
+    whatsapp_verified: true,
+    is_blocked: profile.isBlocked,
+    segment: profile.membershipLevel,
+    total_spent: 0,
+    visit_count: 0,
+    last_visit_at: new Date().toISOString(),
+    created_at: profile.createdAt,
+  };
+
+  return mapProfile(fallbackProf, fallbackCust);
 }
 
 export async function sbMarkCustomerNotificationRead(
