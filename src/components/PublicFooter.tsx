@@ -1,26 +1,27 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import {
+  ArrowRight,
   ChevronDown,
   Clock,
+  Crown,
   ExternalLink,
+  Gift,
   Mail,
   MapPin,
   MessageCircle,
   Navigation,
   Phone,
+  QrCode,
   ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
-import { api } from '../api.ts';
+import { Link } from 'react-router-dom';
+import { ROUTES } from '../routes.ts';
 import type { PublicConfig } from '../types.ts';
 import { BrandLogo } from './BrandLogo.tsx';
-import type { PortalTab } from './portal/CustomerPortal.tsx';
-import type { AppRoute } from './PublicHeader.tsx';
 
 interface PublicFooterProps {
   config: PublicConfig | null;
-  isCustomerLoggedIn: boolean;
-  onNavigate: (route: AppRoute) => void;
-  onNavigatePortalTab: (tab: PortalTab) => void;
 }
 
 const THEME_CLASSES = {
@@ -28,8 +29,6 @@ const THEME_CLASSES = {
     shell: 'bg-gradient-to-b from-[#FFF5F8] via-[#FCE4EC]/70 to-[#FFF3F7] text-[#1F1419] border-t border-[#F3CDDB]',
     card: 'bg-white border-[#F3CDDB] shadow-xs',
     divider: 'border-[#F3CDDB]',
-    kickerIcon: 'text-[#C2185B]',
-    kickerText: 'text-[#C2185B]',
     heading: 'text-[#1F1419]',
     brandName: 'text-[#C2185B]',
     tagline: 'text-[#634400]',
@@ -57,8 +56,6 @@ const THEME_CLASSES = {
     shell: 'bg-[#18171B] text-white border-t border-[#F48FB1]/20',
     card: 'bg-[#222027] border-[#F48FB1]/20',
     divider: 'border-white/10',
-    kickerIcon: 'text-[#F48FB1]',
-    kickerText: 'text-[#F0D78C]',
     heading: 'text-white',
     brandName: 'text-white',
     tagline: 'text-[#F0D78C]',
@@ -86,8 +83,6 @@ const THEME_CLASSES = {
     shell: 'bg-[#5A1032] text-white border-t border-[#F0D78C]/25',
     card: 'bg-[#6F163F] border-[#F0D78C]/20',
     divider: 'border-white/15',
-    kickerIcon: 'text-[#F48FB1]',
-    kickerText: 'text-[#F0D78C]',
     heading: 'text-white',
     brandName: 'text-white',
     tagline: 'text-[#F0D78C]',
@@ -113,12 +108,7 @@ const THEME_CLASSES = {
   },
 } as const;
 
-export function PublicFooter({
-  config,
-  isCustomerLoggedIn,
-  onNavigate,
-  onNavigatePortalTab,
-}: PublicFooterProps) {
+export function PublicFooter({ config }: PublicFooterProps) {
   const themeKey = config?.footerStyle && config.footerStyle in THEME_CLASSES ? config.footerStyle : 'wine';
   const theme = THEME_CLASSES[themeKey];
 
@@ -143,185 +133,122 @@ export function PublicFooter({
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(storeAddress)}`
     : '';
 
-  // Newsletter state
-  const [subName, setSubName] = useState('');
-  const [subPhone, setSubPhone] = useState('');
-  const [consent, setConsent] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [subMessage, setSubMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  const [showUnsub, setShowUnsub] = useState(false);
-  const [unsubPhone, setUnsubPhone] = useState('');
+  const [openCol, setOpenCol] = useState<'quick' | 'support' | 'legal' | null>('support');
 
-  // Mobile accordions
-  const [openCol, setOpenCol] = useState<'support' | 'legal' | null>('support');
+  const quickLinks = [
+    { label: 'Home', to: ROUTES.HOME },
+    { label: 'About Us', to: ROUTES.ABOUT },
+    { label: 'Latest Offers', to: ROUTES.OFFERS },
+    { label: 'Prime Membership', to: ROUTES.PRIME_MEMBERSHIP },
+    { label: 'Store Location', to: ROUTES.STORE_LOCATION },
+    { label: 'Customer Reviews', to: ROUTES.REVIEWS },
+  ];
 
-  async function handleSubscribe(e: FormEvent) {
-    e.preventDefault();
-    setSubMessage(null);
-    if (!consent) {
-      setSubMessage({ type: 'err', text: 'Please accept WhatsApp promotional consent to subscribe.' });
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const res = await api.subscribeNewsletter({
-        customerName: subName,
-        whatsappNumber: subPhone,
-        consentGiven: true,
-        source: 'footer',
-      });
-      setSubMessage({ type: 'ok', text: res.message });
-      setSubName('');
-      setSubPhone('');
-      setConsent(false);
-    } catch (err) {
-      setSubMessage({
-        type: 'err',
-        text: err instanceof Error ? err.message : 'Unable to subscribe right now.',
-      });
-    } finally {
-      setSubmitting(false);
-    }
-  }
+  const supportLinks = [
+    { label: 'My Account', to: ROUTES.ACCOUNT },
+    { label: 'My Coupons', to: ROUTES.ACCOUNT_COUPONS },
+    { label: 'My Scratch Cards', to: ROUTES.ACCOUNT_SCRATCH_CARDS },
+    { label: 'Customer Login', to: ROUTES.LOGIN },
+    { label: 'Frequently Asked Questions', to: ROUTES.FAQ },
+    { label: 'Contact Us', to: ROUTES.CONTACT },
+    { label: 'Store Location', to: ROUTES.STORE_LOCATION },
+    { label: 'Grievance & Complaints', to: ROUTES.GRIEVANCE },
+  ];
 
-  async function handleUnsubscribe(e: FormEvent) {
-    e.preventDefault();
-    setSubMessage(null);
-    setSubmitting(true);
-    try {
-      const res = await api.unsubscribeNewsletter(unsubPhone);
-      setSubMessage({ type: 'ok', text: res.message });
-      setUnsubPhone('');
-      setShowUnsub(false);
-    } catch (err) {
-      setSubMessage({
-        type: 'err',
-        text: err instanceof Error ? err.message : 'Unable to process unsubscribe request.',
-      });
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  const importantLinks: Array<{ label: string; route: AppRoute }> = [
-    { label: 'Privacy Policy', route: 'privacy' },
-    { label: 'Terms & Conditions', route: 'terms' },
-    { label: 'Refund & Exchange Policy', route: 'refund-policy' },
-    { label: 'Coupon & Scratch Card Policy', route: 'coupon-policy' },
-    { label: 'Shipping & Delivery Policy', route: 'shipping-policy' },
-    { label: 'Disclaimer', route: 'disclaimer' },
-    { label: 'Cookie Policy', route: 'cookie-policy' },
+  const importantLinks = [
+    { label: 'About Us', to: ROUTES.ABOUT },
+    { label: 'Customer Reviews', to: ROUTES.REVIEWS },
+    { label: 'Privacy Policy', to: ROUTES.PRIVACY },
+    { label: 'Terms & Conditions', to: ROUTES.TERMS },
+    { label: 'Refund & Exchange Policy', to: ROUTES.REFUND_POLICY },
+    { label: 'Coupon & Scratch Card Policy', to: ROUTES.COUPON_POLICY },
+    { label: 'Disclaimer & Cookies', to: ROUTES.DISCLAIMER },
   ];
 
   return (
     <footer className={theme.shell} aria-label="Site Footer">
-      {/* Newsletter & WhatsApp Subscription Strip */}
+      {/* Prime Membership Information Strip */}
       <div className={`border-b ${theme.divider}`}>
         <div className="max-w-6xl mx-auto px-4 md:px-7 py-8">
           <div className={`rounded-2xl border p-5 md:p-7 ${theme.card}`}>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-              <div className="lg:col-span-5 space-y-2">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <div className="lg:col-span-5 space-y-3">
+                <p className={`text-xs font-bold uppercase tracking-[0.18em] ${theme.colTitle}`}>
+                  Prime Membership
+                </p>
                 <h2 className={`font-display text-2xl font-bold ${theme.heading}`}>
-                  Stay Updated with {shopName}!
+                  Privileges for {shopName} Prime Members
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowUnsub((prev) => !prev);
-                    setSubMessage(null);
-                  }}
-                  className={`text-xs font-medium underline cursor-pointer ${theme.subLink}`}
-                >
-                  {showUnsub ? 'Back to Subscribe Form' : 'Already subscribed? Unsubscribe from WhatsApp alerts'}
-                </button>
+                <p className={`text-xs sm:text-sm leading-relaxed ${theme.body}`}>
+                  Join Prime Membership free in seconds online or at our showroom counter using your name and 10-digit WhatsApp number. Every member receives a permanent PARI Member ID, instant scratch card rewards, and access to their personal Customer Portal.
+                </p>
+                <div className="pt-1 flex flex-wrap gap-2.5">
+                  <Link
+                    to={ROUTES.PRIME_MEMBERSHIP}
+                    className="min-h-[42px] px-5 rounded-xl bg-[#C2185B] hover:bg-[#A01149] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors"
+                  >
+                    <Crown className="w-4 h-4" />
+                    <span>Join Prime Membership</span>
+                  </Link>
+                  <Link
+                    to={ROUTES.LOGIN}
+                    className={`min-h-[42px] px-4 rounded-xl border text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors ${theme.callBtn}`}
+                  >
+                    <span>Member Login</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
               </div>
 
-              <div className="lg:col-span-7">
-                {showUnsub ? (
-                  <form onSubmit={handleSubscribeOrUnsub(handleUnsubscribe)} className="space-y-3">
-                    <div className="flex flex-col sm:flex-row gap-2.5">
-                      <input
-                        type="tel"
-                        required
-                        maxLength={10}
-                        value={unsubPhone}
-                        onChange={(e) => setUnsubPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                        placeholder="Enter 10-digit WhatsApp Number"
-                        className={`flex-1 min-h-[46px] px-4 rounded-xl border text-sm font-mono tabular-nums focus:outline-none ${theme.input}`}
-                      />
-                      <button
-                        type="submit"
-                        disabled={submitting}
-                        className={`min-h-[46px] px-6 rounded-xl border text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60 ${theme.unsubBtn}`}
-                      >
-                        {submitting ? 'Updating...' : 'Unsubscribe'}
-                      </button>
-                    </div>
-                  </form>
-                ) : (
-                  <form onSubmit={handleSubscribe} className="space-y-3">
-                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                      <input
-                        type="text"
-                        required
-                        value={subName}
-                        onChange={(e) => setSubName(e.target.value)}
-                        placeholder="Your Full Name"
-                        aria-label="Customer Name"
-                        className={`sm:col-span-5 min-h-[46px] px-4 rounded-xl border text-sm focus:outline-none ${theme.input}`}
-                      />
-                      <input
-                        type="tel"
-                        required
-                        maxLength={10}
-                        value={subPhone}
-                        onChange={(e) => setSubPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                        placeholder="WhatsApp Number (10 digits)"
-                        aria-label="WhatsApp Number"
-                        className={`sm:col-span-4 min-h-[46px] px-4 rounded-xl border text-sm font-mono tabular-nums focus:outline-none ${theme.input}`}
-                      />
-                      <button
-                        type="submit"
-                        disabled={submitting}
-                        className="sm:col-span-3 min-h-[46px] px-5 rounded-xl bg-[#C2185B] hover:bg-[#A01149] text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
-                      >
-                        {submitting ? 'Joining...' : 'Subscribe Now'}
-                      </button>
-                    </div>
-
-                    <label className={`flex items-start gap-2.5 text-xs cursor-pointer ${theme.body}`}>
-                      <input
-                        type="checkbox"
-                        checked={consent}
-                        onChange={(e) => setConsent(e.target.checked)}
-                        className="mt-0.5 w-4 h-4 accent-[#C2185B] shrink-0"
-                      />
-                      <span>
-                        I agree to receive promotional offers, festive collection updates, and reward alerts via WhatsApp from {shopName}.
-                      </span>
-                    </label>
-                  </form>
-                )}
-
-                {subMessage && (
-                  <p
-                    role="status"
-                    className={`mt-2.5 text-xs font-medium ${
-                      subMessage.type === 'ok' ? theme.statusOk : theme.statusErr
-                    }`}
-                  >
-                    {subMessage.text}
+              <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className={`rounded-xl border p-4 space-y-1.5 ${theme.divider}`}>
+                  <div className="flex items-center gap-2">
+                    <Gift className={`w-4 h-4 shrink-0 ${theme.accentIcon}`} />
+                    <h3 className={`text-sm font-bold ${theme.heading}`}>Instant Lucky Scratch Card</h3>
+                  </div>
+                  <p className={`text-xs leading-relaxed ${theme.body}`}>
+                    Unlock a pre-assigned server-verified scratch card on registration with store savings up to ₹150 OFF or festive gifts.
                   </p>
-                )}
+                </div>
+
+                <div className={`rounded-xl border p-4 space-y-1.5 ${theme.divider}`}>
+                  <div className="flex items-center gap-2">
+                    <QrCode className={`w-4 h-4 shrink-0 ${theme.accentIcon}`} />
+                    <h3 className={`text-sm font-bold ${theme.heading}`}>Single-Scan Counter QR</h3>
+                  </div>
+                  <p className={`text-xs leading-relaxed ${theme.body}`}>
+                    Show your Member ID or coupon QR at the billing counter for fast single-use verification with masked phone privacy.
+                  </p>
+                </div>
+
+                <div className={`rounded-xl border p-4 space-y-1.5 ${theme.divider}`}>
+                  <div className="flex items-center gap-2">
+                    <Sparkles className={`w-4 h-4 shrink-0 ${theme.accentIcon}`} />
+                    <h3 className={`text-sm font-bold ${theme.heading}`}>Coupons, Rewards &amp; History</h3>
+                  </div>
+                  <p className={`text-xs leading-relaxed ${theme.body}`}>
+                    Track active coupons, scratch cards, loyalty rewards, and past store invoices anytime inside your Customer Account.
+                  </p>
+                </div>
+
+                <div className={`rounded-xl border p-4 space-y-1.5 ${theme.divider}`}>
+                  <div className="flex items-center gap-2">
+                    <MessageCircle className={`w-4 h-4 shrink-0 ${theme.accentIcon}`} />
+                    <h3 className={`text-sm font-bold ${theme.heading}`}>Priority WhatsApp Invites</h3>
+                  </div>
+                  <p className={`text-xs leading-relaxed ${theme.body}`}>
+                    Opt in for early festive drops, bridal previews, and seasonal member offers delivered straight to WhatsApp.
+                  </p>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Main 3-Column Desktop / Accordion Mobile Grid */}
+      {/* Main 4-Column Desktop / Accordion Mobile Grid */}
       <div className="max-w-6xl mx-auto px-4 md:px-7 py-10 md:py-12">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 lg:gap-10">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10">
           {/* COLUMN 1: BRAND INFORMATION */}
           <div className="space-y-4">
             <div className="flex flex-col items-start gap-3">
@@ -334,7 +261,6 @@ export function PublicFooter({
 
             <p className={`text-xs sm:text-sm leading-relaxed ${theme.body}`}>{description}</p>
 
-            {/* Configured Social Media Links */}
             {(facebookUrl || instagramUrl || whatsappUrl || youtubeUrl) && (
               <div className="flex flex-wrap items-center gap-2.5 pt-1">
                 {facebookUrl && (
@@ -393,7 +319,35 @@ export function PublicFooter({
             )}
           </div>
 
-          {/* COLUMN 2: CUSTOMER SUPPORT */}
+          {/* COLUMN 2: QUICK LINKS */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setOpenCol(openCol === 'quick' ? null : 'quick')}
+              className={`w-full md:pointer-events-none flex items-center justify-between text-left pb-2 md:pb-3 border-b ${theme.colDivider}`}
+            >
+              <span className={`text-xs font-bold uppercase tracking-[0.16em] ${theme.colTitle}`}>Quick Links</span>
+              <ChevronDown
+                className={`w-4 h-4 md:hidden transition-transform ${theme.chevron} ${
+                  openCol === 'quick' ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+            <ul className={`mt-3 space-y-2 text-sm ${openCol === 'quick' ? 'block' : 'hidden md:block'}`}>
+              {quickLinks.map((item) => (
+                <li key={item.to}>
+                  <Link
+                    to={item.to}
+                    className={`inline-block hover:translate-x-0.5 transition-all text-left ${theme.link}`}
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* COLUMN 3: CUSTOMER SUPPORT */}
           <div>
             <button
               type="button"
@@ -410,62 +364,16 @@ export function PublicFooter({
               />
             </button>
             <ul className={`mt-3 space-y-2 text-sm ${openCol === 'support' ? 'block' : 'hidden md:block'}`}>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigatePortalTab('home')}
-                  className={`hover:translate-x-0.5 transition-all cursor-pointer text-left ${theme.link}`}
-                >
-                  My Account
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigatePortalTab('coupons')}
-                  className={`hover:translate-x-0.5 transition-all cursor-pointer text-left ${theme.link}`}
-                >
-                  My Coupons
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigatePortalTab('scratch')}
-                  className={`hover:translate-x-0.5 transition-all cursor-pointer text-left ${theme.link}`}
-                >
-                  My Scratch Cards
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('faq')}
-                  className={`hover:translate-x-0.5 transition-all cursor-pointer text-left ${theme.link}`}
-                >
-                  Frequently Asked Questions
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() =>
-                    isCustomerLoggedIn ? onNavigatePortalTab('support') : onNavigate('contact')
-                  }
-                  className={`hover:translate-x-0.5 transition-all cursor-pointer text-left ${theme.link}`}
-                >
-                  Customer Support
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('grievance')}
-                  className={`hover:translate-x-0.5 transition-all cursor-pointer text-left ${theme.link}`}
-                >
-                  Grievance &amp; Complaints
-                </button>
-              </li>
+              {supportLinks.map((item) => (
+                <li key={item.to}>
+                  <Link
+                    to={item.to}
+                    className={`inline-block hover:translate-x-0.5 transition-all text-left ${theme.link}`}
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -487,21 +395,20 @@ export function PublicFooter({
             </button>
             <ul className={`mt-3 space-y-2 text-sm ${openCol === 'legal' ? 'block' : 'hidden md:block'}`}>
               {importantLinks.map((item) => (
-                <li key={item.route}>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(item.route)}
-                    className={`hover:translate-x-0.5 transition-all cursor-pointer text-left ${theme.link}`}
+                <li key={item.to}>
+                  <Link
+                    to={item.to}
+                    className={`inline-block hover:translate-x-0.5 transition-all text-left ${theme.link}`}
                   >
                     {item.label}
-                  </button>
+                  </Link>
                 </li>
               ))}
             </ul>
           </div>
         </div>
 
-        {/* Dynamic Contact Information Strip (Loaded from Admin Settings) */}
+        {/* Dynamic Contact Information Strip */}
         <div className={`mt-10 pt-8 border-t ${theme.divider}`}>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
             <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
@@ -600,45 +507,33 @@ export function PublicFooter({
           <p className="tabular-nums">
             © {new Date().getFullYear()} {shopName}. All Rights Reserved.
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-4">
-            <button
-              type="button"
-              onClick={() => onNavigate('privacy')}
-              className={`cursor-pointer ${theme.bottomLink}`}
-            >
+          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+            <Link to={ROUTES.PRIVACY} className={theme.bottomLink}>
               Privacy Policy
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('terms')}
-              className={`cursor-pointer ${theme.bottomLink}`}
-            >
+            </Link>
+            <Link to={ROUTES.TERMS} className={theme.bottomLink}>
               Terms &amp; Conditions
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('sitemap')}
-              className={`cursor-pointer ${theme.bottomLink}`}
-            >
+            </Link>
+            <Link to={ROUTES.SITEMAP} className={theme.bottomLink}>
               Sitemap
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('admin')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${theme.adminBtn}`}
+            </Link>
+            <Link
+              to={ROUTES.CASHIER_SCAN}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-colors ${theme.adminBtn}`}
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              <span>Cashier Desk</span>
+            </Link>
+            <Link
+              to={ROUTES.ADMIN_DASHBOARD}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-colors ${theme.adminBtn}`}
             >
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>Store Admin</span>
-            </button>
+            </Link>
           </div>
         </div>
       </div>
     </footer>
   );
-}
-
-function handleSubscribeOrUnsub(fn: (e: FormEvent) => Promise<void>) {
-  return (e: FormEvent) => {
-    void fn(e);
-  };
 }

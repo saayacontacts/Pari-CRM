@@ -36,6 +36,7 @@ import {
   markCardScratched,
   markCustomerNotificationReadLocal,
   readDatabase,
+  recordPublicEnquiryLocal,
   registerClubCustomer,
   scratchCustomerCardLocal,
   subscribeNewsletterLocal,
@@ -76,6 +77,7 @@ import {
   sbGetStaffRedemptions,
   sbMarkCardScratched,
   sbMarkCustomerNotificationRead,
+  sbRecordPublicEnquiry,
   sbRegisterClubCustomer,
   sbResolveCustomerFromBearer,
   sbScratchCustomerCard,
@@ -224,8 +226,11 @@ app.post('/api/public/register', async (req, res) => {
       phone?: string;
       city?: string;
       birthday?: string;
+      gender?: string;
       favoriteCategory?: string;
       whatsappOptIn?: boolean;
+      privacyAccepted?: boolean;
+      registrationSource?: string;
     };
 
     const payload = {
@@ -233,8 +238,11 @@ app.post('/api/public/register', async (req, res) => {
       phone: String(body.phone || ''),
       city: body.city ? String(body.city) : undefined,
       birthday: body.birthday ? String(body.birthday) : undefined,
+      gender: body.gender ? String(body.gender) : undefined,
       favoriteCategory: body.favoriteCategory ? String(body.favoriteCategory) : undefined,
       whatsappOptIn: body.whatsappOptIn !== false,
+      privacyAccepted: body.privacyAccepted !== false,
+      registrationSource: body.registrationSource ? String(body.registrationSource) : 'website_registration',
     };
 
     const result = isSupabaseConfigured()
@@ -320,6 +328,31 @@ app.post('/api/public/newsletter/unsubscribe', async (req, res) => {
   }
 });
 
+app.post('/api/public/enquiry', async (req, res) => {
+  try {
+    const body = req.body as {
+      name?: string;
+      phone?: string;
+      email?: string;
+      message?: string;
+    };
+    const payload = {
+      name: String(body.name || ''),
+      phone: body.phone ? String(body.phone) : undefined,
+      email: body.email ? String(body.email) : undefined,
+      message: String(body.message || ''),
+    };
+    const result = isSupabaseConfigured()
+      ? await sbRecordPublicEnquiry(payload)
+      : recordPublicEnquiryLocal(payload);
+    res.status(201).json(result);
+  } catch (err) {
+    res.status(400).json({
+      error: err instanceof Error ? err.message : 'Unable to submit enquiry.',
+    });
+  }
+});
+
 /* --------------------------------------------------------------------------
    Customer Portal Authentication & Account Routes
    -------------------------------------------------------------------------- */
@@ -329,7 +362,7 @@ app.get('/api/customer/auth/google-url', (req, res) => {
     return;
   }
   try {
-    const redirectTo = `${getSafeOrigin(req)}/?route=portal`;
+    const redirectTo = `${getSafeOrigin(req)}/account`;
     res.json({ enabled: true, url: sbGetGoogleOAuthUrl(redirectTo) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Google login unavailable.' });
@@ -392,7 +425,7 @@ app.post('/api/customer/auth/forgot-password', async (req, res) => {
         res.status(400).json({ error: 'Enter the verified email address on your account.' });
         return;
       }
-      await sbSendPasswordRecovery(email, `${getSafeOrigin(req)}/?route=portal`);
+      await sbSendPasswordRecovery(email, `${getSafeOrigin(req)}/account`);
       res.json({
         ok: true,
         mode: 'email-link',

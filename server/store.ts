@@ -1094,8 +1094,11 @@ export function registerClubCustomer(input: {
   phone: string;
   city?: string;
   birthday?: string;
+  gender?: string;
   favoriteCategory?: string;
   whatsappOptIn: boolean;
+  privacyAccepted?: boolean;
+  registrationSource?: string;
 }): { customer: Customer; coupon: Coupon; isReturning: boolean } {
   const db = readDatabase();
   const cleanName = input.name.trim();
@@ -2494,6 +2497,49 @@ export function unsubscribeNewsletterLocal(whatsappNumber: string): { ok: true; 
   return {
     ok: true,
     message: 'You have been unsubscribed from Pari Collection promotional WhatsApp updates.',
+  };
+}
+
+export function recordPublicEnquiryLocal(input: {
+  name: string;
+  phone?: string;
+  email?: string;
+  message: string;
+}): { ok: true; referenceId: string; message: string } {
+  const cleanName = input.name.trim();
+  const cleanPhone = (input.phone || '').replace(/\D/g, '');
+  const cleanEmail = (input.email || '').trim();
+  const cleanMessage = input.message.trim();
+
+  if (cleanName.length < 2) {
+    throw new Error('Please enter your name (at least 2 characters).');
+  }
+  if (cleanPhone && !/^[6-9]\d{9}$/.test(cleanPhone)) {
+    throw new Error('Please enter a valid 10-digit Indian mobile number, or leave it blank.');
+  }
+  if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Error('Please enter a valid email address.');
+  }
+  if (cleanMessage.length < 5) {
+    throw new Error('Please enter a short message or enquiry (at least 5 characters).');
+  }
+
+  const db = readDatabase();
+  const referenceId = `ENQ-${Date.now()}`;
+  const contactSummary = [cleanPhone ? `+91 ${cleanPhone}` : '', cleanEmail].filter(Boolean).join(' · ') || 'Web Contact Form';
+  db.auditLogs.unshift({
+    id: referenceId,
+    actor: cleanName,
+    action: 'CONTACT_ENQUIRY',
+    target: contactSummary,
+    details: cleanMessage,
+    createdAt: new Date().toISOString(),
+  });
+  writeDatabase(db);
+  return {
+    ok: true,
+    referenceId,
+    message: 'Thank you! Your enquiry has been received by the Pari Collection desk.',
   };
 }
 

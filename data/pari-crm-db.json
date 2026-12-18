@@ -278,6 +278,14 @@
   ],
   "auditLogs": [
     {
+      "id": "ENQ-1797607354925",
+      "actor": "Priya Sharma",
+      "action": "CONTACT_ENQUIRY",
+      "target": "+91 9876543210 · priya@example.com",
+      "details": "Testing bridal saree appointment enquiry.",
+      "createdAt": "2026-12-18T15:22:34.925Z"
+    },
+    {
       "id": "LOG-1797528894823",
       "actor": "SAAYA Fashion",
       "action": "PORTAL_CARD_SCRATCHED",

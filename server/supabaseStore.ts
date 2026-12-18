@@ -70,6 +70,22 @@ export function isSupabaseConfigured(): boolean {
   return Boolean(getValidatedSupabaseConfig());
 }
 
+function isPublishableOrAnonKey(key: string): boolean {
+  if (key.startsWith('sb_publishable_')) return true;
+  if (key.startsWith('eyJ')) {
+    try {
+      const parts = key.split('.');
+      if (parts[1]) {
+        const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as { role?: string };
+        return payload.role === 'anon' || payload.role === 'authenticated';
+      }
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 async function sbRequest<T>(
   pathWithQuery: string,
   options: {
@@ -109,6 +125,12 @@ async function sbRequest<T>(
       parsed && typeof parsed === 'object' && 'message' in parsed
         ? String((parsed as { message: unknown }).message)
         : '';
+    if (/permission denied for (table|schema|sequence)/i.test(rawMsg)) {
+      const hint = isPublishableOrAnonKey(cfg.serviceKey)
+        ? 'Your backend is currently using a public/anon key instead of SUPABASE_SERVICE_ROLE_KEY (sb_secret_... or service_role JWT).'
+        : 'Verify SUPABASE_SERVICE_ROLE_KEY is the secret/service_role key and run supabase/schema.sql in Supabase SQL Editor to grant table permissions.';
+      throw new Error(`${rawMsg} — ${hint}`);
+    }
     throw new Error(rawMsg || `Supabase request failed (${response.status})`);
   }
   return parsed as T;
@@ -184,7 +206,15 @@ function stripKeys<T extends Record<string, unknown>>(obj: T, keysToStrip: strin
   return clone;
 }
 
-const CUSTOMER_EXTENDED_COLS = ['email', 'whatsapp_verified', 'is_blocked'];
+const CUSTOMER_EXTENDED_COLS = [
+  'email',
+  'whatsapp_verified',
+  'is_blocked',
+  'gender',
+  'privacy_accepted',
+  'privacy_accepted_at',
+  'registration_source',
+];
 const COUPON_EXTENDED_COLS = [
   'id',
   'coupon_code',
@@ -430,8 +460,12 @@ interface DbCustomerRow {
   city: string;
   birthday: string;
   favorite_category: string;
+  gender?: string;
   whatsapp_opt_in: boolean;
   whatsapp_verified?: boolean;
+  privacy_accepted?: boolean;
+  privacy_accepted_at?: string | null;
+  registration_source?: string;
   is_blocked?: boolean;
   segment: CustomerSegment;
   total_spent: number;
@@ -888,8 +922,11 @@ export async function sbRegisterClubCustomer(input: {
   phone: string;
   city?: string;
   birthday?: string;
+  gender?: string;
   favoriteCategory?: string;
   whatsappOptIn: boolean;
+  privacyAccepted?: boolean;
+  registrationSource?: string;
 }): Promise<{ customer: Customer; coupon: Coupon; isReturning: boolean }> {
   const cleanName = input.name.trim();
   const cleanPhone = input.phone.replace(/\D/g, '');
@@ -897,6 +934,11 @@ export async function sbRegisterClubCustomer(input: {
   if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
     throw new Error('Please enter a valid 10-digit Indian mobile number.');
   }
+
+  const nowIso = new Date().toISOString();
+  const genderValue = input.gender?.trim() || input.favoriteCategory?.trim() || 'Female';
+  const privacyAccepted = input.privacyAccepted !== false;
+  const registrationSource = input.registrationSource?.trim() || 'website_registration';
 
   const existingRows = await sbRequest<DbCustomerRow[]>(
     `customers?phone=eq.${encodeURIComponent(cleanPhone)}&limit=1`
@@ -910,9 +952,13 @@ export async function sbRegisterClubCustomer(input: {
       name: cleanName,
       city: input.city?.trim() || existingRows[0].city,
       birthday: input.birthday?.trim() || existingRows[0].birthday,
-      favorite_category: input.favoriteCategory?.trim() || existingRows[0].favorite_category,
+      favorite_category: input.favoriteCategory?.trim() || genderValue || existingRows[0].favorite_category,
+      gender: genderValue || existingRows[0].gender || '',
       whatsapp_opt_in: Boolean(input.whatsappOptIn),
-      last_visit_at: new Date().toISOString(),
+      privacy_accepted: privacyAccepted,
+      privacy_accepted_at: privacyAccepted ? nowIso : existingRows[0].privacy_accepted_at || null,
+      registration_source: existingRows[0].registration_source || registrationSource,
+      last_visit_at: nowIso,
     });
     customerRow = updated[0] || existingRows[0];
   } else {
@@ -923,13 +969,57 @@ export async function sbRegisterClubCustomer(input: {
       phone: cleanPhone,
       city: input.city?.trim() || '',
       birthday: input.birthday?.trim() || '',
-      favorite_category: input.favoriteCategory?.trim() || 'Ethnic & Festive Wear',
+      favorite_category: input.favoriteCategory?.trim() || genderValue,
+      gender: genderValue,
       whatsapp_opt_in: Boolean(input.whatsappOptIn),
+      privacy_accepted: privacyAccepted,
+      privacy_accepted_at: privacyAccepted ? nowIso : null,
+      registration_source: registrationSource,
       segment: 'New',
       total_spent: 0,
       visit_count: 0,
     });
     customerRow = inserted[0];
+  }
+
+  // Keep public.profiles synced with registered member (safe if table not yet migrated)
+  await ensureProfileForCustomer(customerRow, null, customerRow.email || '', {
+    full_name: customerRow.name,
+    whatsapp_number: customerRow.phone,
+    membership_level: customerRow.segment || 'New',
+  });
+
+  // Record WhatsApp opt-in consent in newsletter_subscriptions when checked
+  if (input.whatsappOptIn) {
+    const existingSub = await sbRequestSafe<Array<{ id: string }>>(
+      `newsletter_subscriptions?whatsapp_number=eq.${encodeURIComponent(cleanPhone)}&limit=1`,
+      []
+    );
+    if (existingSub[0]) {
+      await sbRequestSafe(`newsletter_subscriptions?id=eq.${encodeURIComponent(existingSub[0].id)}`, null, {
+        method: 'PATCH',
+        body: {
+          customer_name: cleanName,
+          consent_given: true,
+          consent_timestamp: nowIso,
+          unsubscribed: false,
+          unsubscribed_at: null,
+          updated_at: nowIso,
+        },
+      });
+    } else {
+      await sbRequestSafe('newsletter_subscriptions', null, {
+        method: 'POST',
+        body: {
+          customer_name: cleanName,
+          whatsapp_number: cleanPhone,
+          consent_given: true,
+          consent_timestamp: nowIso,
+          unsubscribed: false,
+          source: 'registration',
+        },
+      });
+    }
   }
 
   const today = todayISO(0);
@@ -952,15 +1042,23 @@ export async function sbRegisterClubCustomer(input: {
 
   const createdCoupon = await insertCouponSafe({
     code,
+    coupon_code: code,
     customer_id: customerRow.id,
     customer_name: customerRow.name,
     customer_phone: customerRow.phone,
     reward_id: reward.id,
     reward_title: reward.title,
+    title: reward.title,
     short_label: reward.shortLabel,
+    discount_type: reward.discountType || 'flat',
+    discount_value: reward.discountValue ?? 100,
     min_spend: reward.minSpend,
+    minimum_purchase: reward.minSpend,
+    maximum_discount: reward.maxDiscount ?? 150,
     issued_at: today,
+    issue_date: today,
     expiry_date: todayISO(expiryDays),
+    status: 'Active',
     scratched: false,
     redeemed: false,
     campaign_id: activeCamp?.id || 'CMP-QR-CLUB',
@@ -975,9 +1073,9 @@ export async function sbRegisterClubCustomer(input: {
 
   await appendAudit(
     'Prime Membership Signup',
-    'COUPON_ISSUED',
-    code,
-    `Pre-assigned ${reward.shortLabel} for ${customerRow.name} (${customerRow.phone})`
+    isReturning ? 'MEMBER_UPDATED' : 'MEMBER_REGISTERED',
+    customerRow.id,
+    `${cleanName} (${cleanPhone}) registered with coupon ${code} (${reward.shortLabel})`
   );
 
   return {
@@ -2342,6 +2440,40 @@ export async function sbUnsubscribeNewsletter(whatsappNumber: string): Promise<{
   return {
     ok: true,
     message: 'You have been unsubscribed from Pari Collection promotional WhatsApp updates.',
+  };
+}
+
+export async function sbRecordPublicEnquiry(input: {
+  name: string;
+  phone?: string;
+  email?: string;
+  message: string;
+}): Promise<{ ok: true; referenceId: string; message: string }> {
+  const cleanName = input.name.trim();
+  const cleanPhone = (input.phone || '').replace(/\D/g, '');
+  const cleanEmail = (input.email || '').trim();
+  const cleanMessage = input.message.trim();
+
+  if (cleanName.length < 2) {
+    throw new Error('Please enter your name (at least 2 characters).');
+  }
+  if (cleanPhone && !/^[6-9]\d{9}$/.test(cleanPhone)) {
+    throw new Error('Please enter a valid 10-digit Indian mobile number, or leave it blank.');
+  }
+  if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Error('Please enter a valid email address.');
+  }
+  if (cleanMessage.length < 5) {
+    throw new Error('Please enter a short message or enquiry (at least 5 characters).');
+  }
+
+  const referenceId = `ENQ-${Date.now()}`;
+  const contactSummary = [cleanPhone ? `+91 ${cleanPhone}` : '', cleanEmail].filter(Boolean).join(' · ') || 'Web Contact Form';
+  await appendAudit(cleanName, 'CONTACT_ENQUIRY', contactSummary, cleanMessage);
+  return {
+    ok: true,
+    referenceId,
+    message: 'Thank you! Your enquiry has been received by the Pari Collection desk.',
   };
 }
 

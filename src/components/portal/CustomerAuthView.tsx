@@ -1,42 +1,47 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowRight, KeyRound, Lock, Mail, Phone, ShieldCheck, Sparkles, User } from 'lucide-react';
+import { ArrowRight, KeyRound, Lock, Mail, ShieldCheck, Sparkles } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { api, setCustomerToken } from '../../api.ts';
+import { ROUTES } from '../../routes.ts';
 import type { CustomerProfile } from '../../types.ts';
 import { BrandLogo } from '../BrandLogo.tsx';
+import { Breadcrumbs } from '../Breadcrumbs.tsx';
+import { PageMeta } from '../PageMeta.tsx';
+
+export type CustomerAuthMode = 'login' | 'forgot';
 
 interface CustomerAuthViewProps {
+  initialMode?: CustomerAuthMode;
   onAuthenticated: (profile: CustomerProfile) => void;
   oauthLoading?: boolean;
   initialError?: string | null;
 }
 
-type AuthMode = 'login' | 'register' | 'forgot';
-
 export function CustomerAuthView({
+  initialMode = 'login',
   onAuthenticated,
   oauthLoading = false,
   initialError = null,
 }: CustomerAuthViewProps) {
-  const [mode, setMode] = useState<AuthMode>('login');
+  const navigate = useNavigate();
+  const [mode, setMode] = useState<CustomerAuthMode>(initialMode);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(initialError);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [googleUrl, setGoogleUrl] = useState<string | null>(null);
 
-  // Login fields
   const [identifier, setIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
 
-  // Register fields
-  const [fullName, setFullName] = useState('');
-  const [whatsappNumber, setWhatsappNumber] = useState('');
-  const [regEmail, setRegEmail] = useState('');
-  const [regPassword, setRegPassword] = useState('');
-
-  // Forgot password fields
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotPhone, setForgotPhone] = useState('');
   const [forgotNewPassword, setForgotNewPassword] = useState('');
+
+  useEffect(() => {
+    setMode(initialMode);
+    setError(initialError);
+    setSuccessMsg(null);
+  }, [initialMode, initialError]);
 
   useEffect(() => {
     api
@@ -49,9 +54,17 @@ export function CustomerAuthView({
       .catch(() => undefined);
   }, []);
 
-  useEffect(() => {
-    if (initialError) setError(initialError);
-  }, [initialError]);
+  function switchModeRoute(next: CustomerAuthMode | 'register') {
+    setError(null);
+    setSuccessMsg(null);
+    if (next === 'register') {
+      navigate(ROUTES.REGISTER);
+      return;
+    }
+    setMode(next);
+    if (next === 'login') navigate(ROUTES.LOGIN);
+    else navigate(ROUTES.FORGOT_PASSWORD);
+  }
 
   async function handleLoginSubmit(e: FormEvent) {
     e.preventDefault();
@@ -67,27 +80,6 @@ export function CustomerAuthView({
       onAuthenticated(res.profile);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in.');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleRegisterSubmit(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSuccessMsg(null);
-    setLoading(true);
-    try {
-      const res = await api.registerCustomerAccount({
-        fullName,
-        whatsappNumber,
-        email: regEmail.trim() || undefined,
-        password: regPassword,
-      });
-      setCustomerToken(res.token);
-      onAuthenticated(res.profile);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to register account.');
     } finally {
       setLoading(false);
     }
@@ -113,8 +105,33 @@ export function CustomerAuthView({
     }
   }
 
+  const pageTitle =
+    mode === 'forgot'
+      ? 'Forgot Password – Pari Collection'
+      : 'Customer Login – Pari Collection';
+  const pageDesc =
+    mode === 'forgot'
+      ? 'Recover or reset your Pari Collection Customer Portal password.'
+      : 'Sign in to your Pari Collection Customer Account to access coupons, scratch cards, rewards, and purchase history.';
+
   return (
-    <section className="max-w-5xl mx-auto px-4 md:px-7 py-8 md:py-12">
+    <section className="max-w-5xl mx-auto px-4 md:px-7 py-8 md:py-12 space-y-6">
+      <PageMeta
+        title={pageTitle}
+        description={pageDesc}
+        canonicalPath={mode === 'forgot' ? ROUTES.FORGOT_PASSWORD : ROUTES.LOGIN}
+        noIndex={mode === 'forgot'}
+      />
+
+      <Breadcrumbs
+        items={[
+          { label: 'Home', to: ROUTES.HOME },
+          {
+            label: mode === 'forgot' ? 'Forgot Password' : 'Customer Login',
+          },
+        ]}
+      />
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Brand Story Panel */}
         <div className="lg:col-span-5 space-y-5">
@@ -126,7 +143,7 @@ export function CustomerAuthView({
               </p>
             </div>
             <h1 className="font-display text-3xl md:text-4xl font-bold text-[#1F1419] mt-2 leading-tight">
-              Your Store Rewards &amp; Coupon Vault
+              {mode === 'forgot' ? 'Recover Portal Access' : 'Your Store Rewards & Coupon Vault'}
             </h1>
             <p className="text-sm md:text-base text-[#5C4650] mt-3 leading-relaxed">
               Sign in to access your Prime Membership coupons, scratch lucky reward cards, track store purchases, and claim festival offers.
@@ -139,7 +156,7 @@ export function CustomerAuthView({
               <div>
                 <p className="text-sm font-semibold text-[#1F1419]">Dedicated Customer ID</p>
                 <p className="text-xs text-[#5C4650] mt-0.5">
-                  Every member receives a unique PC ID linked safely to their WhatsApp number.
+                  Every member receives a unique PARI ID linked safely to their WhatsApp number.
                 </p>
               </div>
             </div>
@@ -152,6 +169,13 @@ export function CustomerAuthView({
                 </p>
               </div>
             </div>
+          </div>
+
+          <div className="text-xs text-[#5C4650]">
+            New to Pari Collection?{' '}
+            <Link to={ROUTES.REGISTER} className="font-semibold text-[#C2185B] hover:underline">
+              New Member Registration →
+            </Link>
           </div>
         </div>
 
@@ -167,11 +191,7 @@ export function CustomerAuthView({
               <div className="flex items-center gap-2 border-b border-[#1F1419]/10 pb-3 mb-6">
                 <button
                   type="button"
-                  onClick={() => {
-                    setMode('login');
-                    setError(null);
-                    setSuccessMsg(null);
-                  }}
+                  onClick={() => switchModeRoute('login')}
                   className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
                     mode === 'login'
                       ? 'bg-[#C2185B] text-white'
@@ -182,18 +202,10 @@ export function CustomerAuthView({
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setMode('register');
-                    setError(null);
-                    setSuccessMsg(null);
-                  }}
-                  className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
-                    mode === 'register'
-                      ? 'bg-[#C2185B] text-white'
-                      : 'text-[#5C4650] hover:text-[#C2185B] hover:bg-[#FCE4EC]/50'
-                  }`}
+                  onClick={() => switchModeRoute('register')}
+                  className="px-4 py-2 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer text-[#5C4650] hover:text-[#C2185B] hover:bg-[#FCE4EC]/50"
                 >
-                  Create Account
+                  New Member Registration
                 </button>
               </div>
 
@@ -213,7 +225,7 @@ export function CustomerAuthView({
               )}
 
               {mode === 'login' && (
-                <form onSubmit={handleLoginSubmit} className="space-y-4">
+                <form onSubmit={(e) => void handleLoginSubmit(e)} className="space-y-4">
                   <div>
                     <label htmlFor="cust-login-id" className="block text-sm font-medium text-[#1F1419] mb-1.5">
                       Email Address or 10-Digit WhatsApp Number
@@ -237,17 +249,12 @@ export function CustomerAuthView({
                       <label htmlFor="cust-login-pass" className="text-sm font-medium text-[#1F1419]">
                         Password
                       </label>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMode('forgot');
-                          setError(null);
-                          setSuccessMsg(null);
-                        }}
-                        className="text-xs font-semibold text-[#C2185B] hover:underline cursor-pointer"
+                      <Link
+                        to={ROUTES.FORGOT_PASSWORD}
+                        className="text-xs font-semibold text-[#C2185B] hover:underline"
                       >
                         Forgot Password?
-                      </button>
+                      </Link>
                     </div>
                     <div className="relative">
                       <Lock className="w-4 h-4 text-[#7A626D] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -296,96 +303,8 @@ export function CustomerAuthView({
                 </form>
               )}
 
-              {mode === 'register' && (
-                <form onSubmit={handleRegisterSubmit} className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label htmlFor="cust-reg-name" className="block text-sm font-medium text-[#1F1419] mb-1.5">
-                        Full Name *
-                      </label>
-                      <div className="relative">
-                        <User className="w-4 h-4 text-[#7A626D] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                        <input
-                          id="cust-reg-name"
-                          type="text"
-                          required
-                          value={fullName}
-                          onChange={(e) => setFullName(e.target.value)}
-                          placeholder="e.g. Ananya Sharma"
-                          className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-[#1F1419]/15 text-sm text-[#1F1419] focus:outline-none focus:border-[#C2185B]"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label htmlFor="cust-reg-wa" className="block text-sm font-medium text-[#1F1419] mb-1.5">
-                        WhatsApp Mobile Number *
-                      </label>
-                      <div className="relative">
-                        <Phone className="w-4 h-4 text-[#7A626D] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                        <input
-                          id="cust-reg-wa"
-                          type="tel"
-                          required
-                          maxLength={10}
-                          value={whatsappNumber}
-                          onChange={(e) => setWhatsappNumber(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                          placeholder="10-digit WhatsApp number"
-                          className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-[#1F1419]/15 text-sm tabular-nums text-[#1F1419] focus:outline-none focus:border-[#C2185B]"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label htmlFor="cust-reg-email" className="block text-sm font-medium text-[#1F1419] mb-1.5">
-                      Email Address (Optional — recommended for Google &amp; password recovery)
-                    </label>
-                    <div className="relative">
-                      <Mail className="w-4 h-4 text-[#7A626D] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        id="cust-reg-email"
-                        type="email"
-                        value={regEmail}
-                        onChange={(e) => setRegEmail(e.target.value)}
-                        placeholder="you@example.com"
-                        className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-[#1F1419]/15 text-sm text-[#1F1419] focus:outline-none focus:border-[#C2185B]"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label htmlFor="cust-reg-pass" className="block text-sm font-medium text-[#1F1419] mb-1.5">
-                      Create Password * (min. 6 characters)
-                    </label>
-                    <div className="relative">
-                      <Lock className="w-4 h-4 text-[#7A626D] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        id="cust-reg-pass"
-                        type="password"
-                        required
-                        minLength={6}
-                        value={regPassword}
-                        onChange={(e) => setRegPassword(e.target.value)}
-                        placeholder="Choose a strong password"
-                        className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-[#1F1419]/15 text-sm text-[#1F1419] focus:outline-none focus:border-[#C2185B]"
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full min-h-[46px] rounded-xl bg-[#C2185B] text-white font-semibold text-sm hover:bg-[#A01149] transition-colors flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
-                  >
-                    <span>{loading ? 'Creating Account...' : 'Create Customer Account'}</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </form>
-              )}
-
               {mode === 'forgot' && (
-                <form onSubmit={handleForgotSubmit} className="space-y-4">
+                <form onSubmit={(e) => void handleForgotSubmit(e)} className="space-y-4">
                   <div className="flex items-center gap-2 text-sm font-semibold text-[#1F1419]">
                     <KeyRound className="w-4 h-4 text-[#C2185B]" />
                     <span>Reset Account Password</span>
@@ -449,13 +368,12 @@ export function CustomerAuthView({
                     >
                       {loading ? 'Sending...' : 'Reset Password'}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setMode('login')}
-                      className="min-h-[44px] px-4 rounded-xl border border-[#1F1419]/15 text-sm font-medium text-[#5C4650] hover:text-[#1F1419] cursor-pointer"
+                    <Link
+                      to={ROUTES.LOGIN}
+                      className="min-h-[44px] px-4 rounded-xl border border-[#1F1419]/15 text-sm font-medium text-[#5C4650] hover:text-[#1F1419] inline-flex items-center"
                     >
                       Back to Sign In
-                    </button>
+                    </Link>
                   </div>
                 </form>
               )}

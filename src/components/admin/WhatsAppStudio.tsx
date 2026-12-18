@@ -153,8 +153,8 @@ export function WhatsAppStudio({
   function buildPersonalizedText(customer: Customer): string {
     const openCoupon = activeCouponByCustomer.get(customer.id);
     const scratchLink = openCoupon
-      ? `${origin}/?route=scratch&card=${encodeURIComponent(openCoupon.code)}`
-      : `${origin}/?route=register`;
+      ? `${origin}/scratch/${encodeURIComponent(openCoupon.code)}`
+      : `${origin}/prime-membership`;
 
     let text = messageDraft
       .replace(/\{name\}/g, customer.name)
@@ -249,7 +249,7 @@ export function WhatsAppStudio({
     ];
     const rows = selectedCustomers.map((c) => {
       const cp = activeCouponByCustomer.get(c.id);
-      const link = cp ? `${origin}/?route=scratch&card=${cp.code}` : `${origin}/?route=register`;
+      const link = cp ? `${origin}/scratch/${encodeURIComponent(cp.code)}` : `${origin}/prime-membership`;
       const msg = buildPersonalizedText(c);
       const wa = buildWaUrl(c);
       return [

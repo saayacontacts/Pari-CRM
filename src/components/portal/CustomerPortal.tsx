@@ -26,7 +26,9 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { Link, NavLink } from 'react-router-dom';
 import { api, setCustomerToken } from '../../api.ts';
+import { ROUTES } from '../../routes.ts';
 import type {
   CampaignCategory,
   Coupon,
@@ -37,13 +39,15 @@ import type {
 } from '../../types.ts';
 import { downloadScratchCardQrPng } from '../../utils/scratchQrExport.ts';
 import { BrandLogo, PARI_LOGO_SRC } from '../BrandLogo.tsx';
+import { Breadcrumbs } from '../Breadcrumbs.tsx';
+import { PageMeta } from '../PageMeta.tsx';
 import { ScratchCardModal } from './ScratchCardModal.tsx';
 
 export type PortalTab =
   | 'home'
   | 'coupons'
   | 'scratch'
-  | 'offers'
+  | 'rewards'
   | 'purchases'
   | 'notifications'
   | 'support'
@@ -51,7 +55,7 @@ export type PortalTab =
 
 interface CustomerPortalProps {
   initialProfile: CustomerProfile;
-  initialTab?: PortalTab;
+  activeTab: PortalTab;
   onLogout: () => void;
 }
 
@@ -103,16 +107,12 @@ function scratchBadgeClass(status: ScratchCard['status']): string {
   return 'border-[#DC2626]/25 bg-[#DC2626]/10 text-[#B91C1C]';
 }
 
-export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }: CustomerPortalProps) {
-  const [tab, setTab] = useState<PortalTab>(initialTab);
+export function CustomerPortal({ initialProfile, activeTab, onLogout }: CustomerPortalProps) {
+  const tab = activeTab;
   const [data, setData] = useState<CustomerPortalData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-
-  useEffect(() => {
-    setTab(initialTab);
-  }, [initialTab]);
 
   // Coupons & Scratch Card filters + modals
   const [couponFilter, setCouponFilter] = useState<'ALL' | CouponStatus>('ALL');
@@ -441,22 +441,31 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
 
   const sidebarItems: Array<{
     id: PortalTab;
+    to: string;
     label: string;
     icon: typeof Home;
     badge?: number;
   }> = [
-    { id: 'home', label: 'Home Overview', icon: Home },
-    { id: 'coupons', label: 'My Coupons', icon: Ticket, badge: stats.activeCoupons },
-    { id: 'scratch', label: 'Scratch Cards', icon: Sparkles, badge: stats.availableScratchCards },
-    { id: 'offers', label: 'Offers & Promotions', icon: Tag },
-    { id: 'purchases', label: 'Purchase History', icon: Receipt },
-    { id: 'notifications', label: 'Notifications', icon: Bell, badge: unreadNotifications },
-    { id: 'profile', label: 'My Profile', icon: User },
-    { id: 'support', label: 'Customer Support', icon: HelpCircle },
+    { id: 'home', to: ROUTES.ACCOUNT, label: 'Customer Dashboard', icon: Home },
+    { id: 'profile', to: ROUTES.ACCOUNT_PROFILE, label: 'My Profile', icon: User },
+    { id: 'coupons', to: ROUTES.ACCOUNT_COUPONS, label: 'My Coupons', icon: Ticket, badge: stats.activeCoupons },
+    { id: 'scratch', to: ROUTES.ACCOUNT_SCRATCH_CARDS, label: 'My Scratch Cards', icon: Sparkles, badge: stats.availableScratchCards },
+    { id: 'purchases', to: ROUTES.ACCOUNT_PURCHASES, label: 'My Purchase History', icon: Receipt },
+    { id: 'rewards', to: ROUTES.ACCOUNT_REWARDS, label: 'My Rewards & Offers', icon: Tag },
+    { id: 'notifications', to: ROUTES.ACCOUNT_NOTIFICATIONS, label: 'My Notifications', icon: Bell, badge: unreadNotifications },
+    { id: 'support', to: ROUTES.ACCOUNT_SUPPORT, label: 'Customer Support', icon: HelpCircle },
   ];
+
+  const currentTabMeta = sidebarItems.find((item) => item.id === tab) || sidebarItems[0];
 
   return (
     <div className="bg-[#FDF9FA] min-h-[calc(100vh-4rem)] pb-20 md:pb-10">
+      <PageMeta
+        title={`${currentTabMeta.label} – ${storeSettings.shopName}`}
+        description={`Manage your ${currentTabMeta.label.toLowerCase()} safely inside your private Pari Collection customer account.`}
+        noIndex
+      />
+
       {toast && (
         <div className="fixed top-20 right-4 z-50 bg-[#1F1419] text-white text-xs md:text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-[#F0D78C] shrink-0" />
@@ -484,17 +493,18 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
           <nav className="space-y-1 flex-1">
             {sidebarItems.map((item) => {
               const Icon = item.icon;
-              const active = tab === item.id;
               return (
-                <button
+                <NavLink
                   key={item.id}
-                  type="button"
-                  onClick={() => setTab(item.id)}
-                  className={`w-full min-h-[42px] px-3 rounded-xl text-sm font-medium flex items-center justify-between transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[#FCE4EC] text-[#C2185B] font-semibold'
-                      : 'text-[#5C4650] hover:bg-[#FDF9FA] hover:text-[#1F1419]'
-                  }`}
+                  to={item.to}
+                  end={item.id === 'home'}
+                  className={({ isActive }) =>
+                    `w-full min-h-[42px] px-3 rounded-xl text-sm font-medium flex items-center justify-between transition-colors ${
+                      isActive
+                        ? 'bg-[#FCE4EC] text-[#C2185B] font-semibold'
+                        : 'text-[#5C4650] hover:bg-[#FDF9FA] hover:text-[#1F1419]'
+                    }`
+                  }
                 >
                   <span className="flex items-center gap-2.5 truncate">
                     <Icon className="w-4 h-4 shrink-0" />
@@ -505,7 +515,7 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
                       {item.badge}
                     </span>
                   )}
-                </button>
+                </NavLink>
               );
             })}
           </nav>
@@ -522,28 +532,34 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
 
         {/* Main Portal Workspace */}
         <div className="flex-1 min-w-0 space-y-6">
-          {/* Mobile Quick Utility Top Bar (Notifications, Purchases, Support, Refresh) */}
+          <Breadcrumbs
+            items={[
+              { label: 'Home', to: ROUTES.HOME },
+              { label: 'Customer Account', to: ROUTES.ACCOUNT },
+              ...(tab !== 'home' ? [{ label: currentTabMeta.label }] : []),
+            ]}
+          />
+
+          {/* Mobile Quick Utility Top Bar */}
           <div className="flex items-center justify-between gap-2 md:hidden bg-white rounded-xl border border-[#1F1419]/10 px-3 py-2">
             <div className="min-w-0">
               <p className="text-xs font-bold text-[#1F1419] truncate">{profile.fullName}</p>
               <p className="text-[11px] font-mono text-[#7A626D] tabular-nums">{profile.customerId}</p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setTab('purchases')}
-                className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold border cursor-pointer ${
+              <Link
+                to={ROUTES.ACCOUNT_PURCHASES}
+                className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold border inline-flex items-center ${
                   tab === 'purchases'
                     ? 'border-[#C2185B] bg-[#FCE4EC] text-[#C2185B]'
                     : 'border-[#1F1419]/15 text-[#5C4650]'
                 }`}
               >
                 History
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('notifications')}
-                className="relative min-h-[36px] px-2.5 rounded-lg border border-[#1F1419]/15 text-[#5C4650] cursor-pointer"
+              </Link>
+              <Link
+                to={ROUTES.ACCOUNT_NOTIFICATIONS}
+                className="relative min-h-[36px] px-2.5 rounded-lg border border-[#1F1419]/15 text-[#5C4650] inline-flex items-center"
                 aria-label="Notifications"
               >
                 <Bell className="w-4 h-4" />
@@ -552,15 +568,14 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
                     {unreadNotifications}
                   </span>
                 )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('support')}
-                className="min-h-[36px] px-2.5 rounded-lg border border-[#1F1419]/15 text-[#5C4650] cursor-pointer"
+              </Link>
+              <Link
+                to={ROUTES.ACCOUNT_SUPPORT}
+                className="min-h-[36px] px-2.5 rounded-lg border border-[#1F1419]/15 text-[#5C4650] inline-flex items-center"
                 aria-label="Customer Support"
               >
                 <HelpCircle className="w-4 h-4" />
-              </button>
+              </Link>
             </div>
           </div>
 
@@ -652,13 +667,12 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
                 <div className="bg-white rounded-2xl border border-[#1F1419]/10 p-5 space-y-4">
                   <div className="flex items-center justify-between">
                     <h2 className="font-display text-lg font-bold text-[#1F1419]">Ready to Scratch</h2>
-                    <button
-                      type="button"
-                      onClick={() => setTab('scratch')}
-                      className="text-xs font-semibold text-[#C2185B] hover:underline cursor-pointer"
+                    <Link
+                      to={ROUTES.ACCOUNT_SCRATCH_CARDS}
+                      className="text-xs font-semibold text-[#C2185B] hover:underline"
                     >
                       View All Scratch Cards
-                    </button>
+                    </Link>
                   </div>
                   {scratchCards.filter((s) => s.status === 'Available').length === 0 ? (
                     <p className="text-sm text-[#7A626D] py-4">
@@ -698,13 +712,12 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
                     <h2 className="font-display text-lg font-bold text-[#1F1419]">
                       Recent Alerts ({unreadNotifications} unread)
                     </h2>
-                    <button
-                      type="button"
-                      onClick={() => setTab('notifications')}
-                      className="text-xs font-semibold text-[#C2185B] hover:underline cursor-pointer"
+                    <Link
+                      to={ROUTES.ACCOUNT_NOTIFICATIONS}
+                      className="text-xs font-semibold text-[#C2185B] hover:underline"
                     >
                       Notification Center
-                    </button>
+                    </Link>
                   </div>
                   {notifications.length === 0 ? (
                     <p className="text-sm text-[#7A626D] py-4">You are all caught up!</p>
@@ -728,39 +741,36 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
 
               {/* Quick Navigation Tiles */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setTab('purchases')}
-                  className="bg-white rounded-xl border border-[#1F1419]/10 hover:border-[#C2185B] p-4 text-left flex items-center gap-3 transition-colors cursor-pointer"
+                <Link
+                  to={ROUTES.ACCOUNT_PURCHASES}
+                  className="bg-white rounded-xl border border-[#1F1419]/10 hover:border-[#C2185B] p-4 text-left flex items-center gap-3 transition-colors"
                 >
                   <Receipt className="w-5 h-5 text-[#C2185B] shrink-0" />
                   <div>
                     <p className="text-sm font-semibold text-[#1F1419]">My Purchase History</p>
                     <p className="text-xs text-[#7A626D]">{purchases.length} store invoices</p>
                   </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab('offers')}
-                  className="bg-white rounded-xl border border-[#1F1419]/10 hover:border-[#C2185B] p-4 text-left flex items-center gap-3 transition-colors cursor-pointer"
+                </Link>
+                <Link
+                  to={ROUTES.ACCOUNT_REWARDS}
+                  className="bg-white rounded-xl border border-[#1F1419]/10 hover:border-[#C2185B] p-4 text-left flex items-center gap-3 transition-colors"
                 >
                   <Tag className="w-5 h-5 text-[#C2185B] shrink-0" />
                   <div>
-                    <p className="text-sm font-semibold text-[#1F1419]">Offers &amp; Promotions</p>
+                    <p className="text-sm font-semibold text-[#1F1419]">My Rewards &amp; Offers</p>
                     <p className="text-xs text-[#7A626D]">{data.offers.length} active store deals</p>
                   </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab('support')}
-                  className="bg-white rounded-xl border border-[#1F1419]/10 hover:border-[#C2185B] p-4 text-left flex items-center gap-3 transition-colors cursor-pointer"
+                </Link>
+                <Link
+                  to={ROUTES.ACCOUNT_SUPPORT}
+                  className="bg-white rounded-xl border border-[#1F1419]/10 hover:border-[#C2185B] p-4 text-left flex items-center gap-3 transition-colors"
                 >
                   <MessageCircle className="w-5 h-5 text-[#15803D] shrink-0" />
                   <div>
                     <p className="text-sm font-semibold text-[#1F1419]">Store Support</p>
                     <p className="text-xs text-[#7A626D]">WhatsApp &amp; store hours</p>
                   </div>
-                </button>
+                </Link>
               </div>
             </div>
           )}
@@ -797,13 +807,12 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
                 <div className="bg-white rounded-2xl border border-[#1F1419]/10 p-10 text-center space-y-3">
                   <Ticket className="w-8 h-8 text-[#C2185B] mx-auto" />
                   <p className="text-sm font-semibold text-[#1F1419]">No coupons match this filter</p>
-                  <button
-                    type="button"
-                    onClick={() => setTab('offers')}
-                    className="min-h-[40px] px-4 rounded-xl bg-[#C2185B] text-white text-xs font-semibold cursor-pointer"
+                  <Link
+                    to={ROUTES.ACCOUNT_REWARDS}
+                    className="min-h-[40px] px-4 rounded-xl bg-[#C2185B] text-white text-xs font-semibold inline-flex items-center"
                   >
-                    Browse Store Offers
-                  </button>
+                    Browse Store Offers &amp; Rewards
+                  </Link>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1056,14 +1065,25 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
             </div>
           )}
 
-          {/* 4. OFFERS & PROMOTIONS */}
-          {tab === 'offers' && (
+          {/* 4. MY REWARDS & OFFERS */}
+          {tab === 'rewards' && (
             <div className="space-y-5">
-              <div>
-                <h1 className="font-display text-2xl font-bold text-[#1F1419]">Offers &amp; Promotions</h1>
-                <p className="text-sm text-[#5C4650]">
-                  Claim active Pari Collection offers. Claimed coupons appear immediately inside My Coupons.
-                </p>
+              <div className="bg-gradient-to-br from-[#FFF9E6] via-white to-[#FCE4EC]/50 rounded-2xl border border-[#F0D78C] p-5 md:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#B45309]">Loyalty Summary</p>
+                  <h1 className="font-display text-2xl font-bold text-[#1F1419] mt-0.5">
+                    My Rewards &amp; Store Offers
+                  </h1>
+                  <p className="text-sm text-[#5C4650] mt-1">
+                    Claim active Pari Collection offers. Claimed coupons appear immediately inside My Coupons.
+                  </p>
+                </div>
+                <div className="bg-white rounded-xl border border-[#F0D78C] px-5 py-3 text-right shrink-0">
+                  <p className="text-[11px] uppercase tracking-wider text-[#7A626D]">Total Rewards Earned</p>
+                  <p className="font-display text-2xl font-bold text-[#C2185B] tabular-nums">
+                    ₹{stats.totalRewardsEarned}
+                  </p>
+                </div>
               </div>
 
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
@@ -1635,56 +1655,62 @@ export function CustomerPortal({ initialProfile, initialTab = 'home', onLogout }
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-[60px] bg-white/95 backdrop-blur-md border-t border-[#1F1419]/10 grid grid-cols-5"
         aria-label="Customer Portal Mobile Navigation"
       >
-        <button
-          type="button"
-          onClick={() => setTab('home')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer ${
-            tab === 'home' ? 'text-[#C2185B]' : 'text-[#7A626D]'
-          }`}
+        <NavLink
+          to={ROUTES.ACCOUNT}
+          end
+          className={({ isActive }) =>
+            `flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
+              isActive ? 'text-[#C2185B]' : 'text-[#7A626D]'
+            }`
+          }
         >
           <Home className="w-4 h-4" />
           <span>Home</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('coupons')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer ${
-            tab === 'coupons' ? 'text-[#C2185B]' : 'text-[#7A626D]'
-          }`}
+        </NavLink>
+        <NavLink
+          to={ROUTES.ACCOUNT_COUPONS}
+          className={({ isActive }) =>
+            `flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
+              isActive ? 'text-[#C2185B]' : 'text-[#7A626D]'
+            }`
+          }
         >
           <Ticket className="w-4 h-4" />
           <span className="leading-tight text-center">My Coupons</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('scratch')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer ${
-            tab === 'scratch' ? 'text-[#C2185B]' : 'text-[#7A626D]'
-          }`}
+        </NavLink>
+        <NavLink
+          to={ROUTES.ACCOUNT_SCRATCH_CARDS}
+          className={({ isActive }) =>
+            `flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
+              isActive ? 'text-[#C2185B]' : 'text-[#7A626D]'
+            }`
+          }
         >
           <Sparkles className="w-4 h-4" />
           <span className="leading-tight text-center">Scratch Cards</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('offers')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer ${
-            tab === 'offers' ? 'text-[#C2185B]' : 'text-[#7A626D]'
-          }`}
+        </NavLink>
+        <NavLink
+          to={ROUTES.ACCOUNT_REWARDS}
+          className={({ isActive }) =>
+            `flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
+              isActive ? 'text-[#C2185B]' : 'text-[#7A626D]'
+            }`
+          }
         >
           <Tag className="w-4 h-4" />
-          <span>Offers</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('profile')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer ${
-            tab === 'profile' ? 'text-[#C2185B]' : 'text-[#7A626D]'
-          }`}
+          <span>Rewards</span>
+        </NavLink>
+        <NavLink
+          to={ROUTES.ACCOUNT_PROFILE}
+          className={({ isActive }) =>
+            `flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
+              isActive ? 'text-[#C2185B]' : 'text-[#7A626D]'
+            }`
+          }
         >
           <User className="w-4 h-4" />
           <span>Profile</span>
-        </button>
+        </NavLink>
       </nav>
 
       {/* View Coupon Details Modal */}

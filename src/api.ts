@@ -75,8 +75,11 @@ export const api = {
     phone: string;
     city?: string;
     birthday?: string;
+    gender?: string;
     favoriteCategory?: string;
     whatsappOptIn: boolean;
+    privacyAccepted?: boolean;
+    registrationSource?: string;
   }): Promise<{ customer: Customer; coupon: Coupon; isReturning: boolean }> {
     return requestJson('/api/public/register', {
       method: 'POST',
@@ -116,6 +119,22 @@ export const api = {
       {
         method: 'POST',
         body: JSON.stringify({ whatsappNumber }),
+      },
+      null
+    );
+  },
+
+  submitPublicEnquiry(input: {
+    name: string;
+    phone?: string;
+    email?: string;
+    message: string;
+  }): Promise<{ ok: boolean; message: string }> {
+    return requestJson(
+      '/api/public/enquiry',
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
       },
       null
     );

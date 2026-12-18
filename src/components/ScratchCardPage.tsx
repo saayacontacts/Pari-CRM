@@ -360,7 +360,7 @@ export function ScratchCardPage({ lang, cardCode, onGoRegister }: ScratchCardPag
   const isExpired = coupon.expiryDate < new Date().toISOString().slice(0, 10);
 
   return (
-    <section className="py-8 md:py-14 bg-gradient-to-b from-[#FFFCFA] to-white relative">
+    <section className="py-8 md:py-14 bg-gradient-to-b from-[#FFFCFA] to-white border-b border-[#1F1419]/8 relative">
       <canvas ref={confettiRef} className="fixed inset-0 w-full h-full pointer-events-none z-50" aria-hidden="true" />
 
       <div className="max-w-6xl mx-auto px-4 md:px-7 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">

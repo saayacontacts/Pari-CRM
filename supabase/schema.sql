@@ -251,6 +251,10 @@ CREATE INDEX IF NOT EXISTS idx_profiles_email ON public.profiles (LOWER(email));
 ALTER TABLE public.customers ADD COLUMN IF NOT EXISTS email TEXT DEFAULT '';
 ALTER TABLE public.customers ADD COLUMN IF NOT EXISTS is_blocked BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE public.customers ADD COLUMN IF NOT EXISTS whatsapp_verified BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE public.customers ADD COLUMN IF NOT EXISTS gender TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.customers ADD COLUMN IF NOT EXISTS privacy_accepted BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE public.customers ADD COLUMN IF NOT EXISTS privacy_accepted_at TIMESTAMPTZ;
+ALTER TABLE public.customers ADD COLUMN IF NOT EXISTS registration_source TEXT NOT NULL DEFAULT 'website_registration';
 
 ALTER TABLE public.coupons ADD COLUMN IF NOT EXISTS id UUID DEFAULT gen_random_uuid();
 ALTER TABLE public.coupons ADD COLUMN IF NOT EXISTS coupon_code TEXT;
@@ -660,6 +664,16 @@ GRANT EXECUTE ON FUNCTION public.generate_pari_scratch_card_code(TIMESTAMPTZ) TO
 GRANT EXECUTE ON FUNCTION public.rpc_scratch_card(TEXT, TEXT) TO service_role;
 GRANT EXECUTE ON FUNCTION public.rpc_verify_scratch_card(TEXT) TO service_role;
 GRANT EXECUTE ON FUNCTION public.rpc_redeem_scratch_card(TEXT, TEXT, TEXT, TEXT) TO service_role;
+
+-- Ensure service_role has explicit table, sequence, and routine permissions (required if default schema grants were restricted)
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO service_role;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO service_role;
+GRANT ALL PRIVILEGES ON ALL FUNCTIONS IN SCHEMA public TO service_role;
+
+-- Ensure authenticated users have table-level privileges governed by the RLS policies above
+GRANT SELECT ON public.profiles, public.coupons, public.scratch_cards, public.scratch_redemptions, public.purchases, public.notifications, public.campaigns TO authenticated;
+GRANT UPDATE ON public.profiles, public.notifications TO authenticated;
 
 -- Refresh PostgREST schema cache immediately after schema creation/migration
 NOTIFY pgrst, 'reload schema';

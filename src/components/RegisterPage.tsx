@@ -56,8 +56,11 @@ export function RegisterPage({ lang, onRegistered, onGoLogin }: RegisterPageProp
         phone: cleanPhone,
         city: city.trim() || undefined,
         birthday: birthday || undefined,
+        gender,
         favoriteCategory: gender,
         whatsappOptIn,
+        privacyAccepted,
+        registrationSource: 'website_registration',
       });
       onRegistered(result);
     } catch (err) {

@@ -17,8 +17,8 @@ export function QrCounterStudio({ settings }: QrCounterStudioProps) {
 
   const targetUrl =
     typeof window !== 'undefined'
-      ? `${window.location.origin}/?route=register`
-      : 'https://paricollection.netlify.app/?route=register';
+      ? `${window.location.origin}/prime-membership`
+      : 'https://paricollection.netlify.app/prime-membership';
 
   useEffect(() => {
     QRCode.toDataURL(targetUrl, {
