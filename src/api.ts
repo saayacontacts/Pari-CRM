@@ -81,7 +81,13 @@ export const api = {
     whatsappOptIn: boolean;
     privacyAccepted?: boolean;
     registrationSource?: string;
-  }): Promise<{ customer: Customer; coupon: Coupon; isReturning: boolean }> {
+  }): Promise<{
+    customer: Customer;
+    coupon: Coupon;
+    isReturning: boolean;
+    token?: string;
+    profile?: CustomerProfile;
+  }> {
     return requestJson('/api/public/register', {
       method: 'POST',
       body: JSON.stringify(input),
@@ -159,7 +165,7 @@ export const api = {
   },
 
   loginCustomerAccount(input: {
-    identifier: string;
+    whatsappNumber: string;
     password: string;
   }): Promise<{ token: string; profile: CustomerProfile }> {
     return requestJson('/api/customer/auth/login', {
@@ -169,8 +175,7 @@ export const api = {
   },
 
   forgotCustomerPassword(input: {
-    email: string;
-    whatsappNumber?: string;
+    whatsappNumber: string;
     newPassword?: string;
   }): Promise<{ ok: boolean; mode: string; message: string }> {
     return requestJson('/api/customer/auth/forgot-password', {

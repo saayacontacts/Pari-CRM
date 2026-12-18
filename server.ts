@@ -79,9 +79,9 @@ import {
   sbMarkCustomerNotificationRead,
   sbRecordPublicEnquiry,
   sbRegisterClubCustomer,
+  sbResolveCustomerById,
   sbResolveCustomerFromBearer,
   sbScratchCustomerCard,
-  sbSendPasswordRecovery,
   sbSubscribeNewsletter,
   sbUnsubscribeNewsletter,
   sbUpdateCustomerProfile,
@@ -166,7 +166,10 @@ async function requireCustomer(
   try {
     let profile: CustomerProfile;
     if (isSupabaseConfigured()) {
-      profile = await sbResolveCustomerFromBearer(token);
+      const session = verifyCustomerSessionToken(token);
+      profile = session
+        ? await sbResolveCustomerById(session.customerId)
+        : await sbResolveCustomerFromBearer(token);
     } else {
       const session = verifyCustomerSessionToken(token);
       if (!session) {
@@ -398,9 +401,9 @@ app.post('/api/customer/auth/register', async (req, res) => {
 
 app.post('/api/customer/auth/login', async (req, res) => {
   try {
-    const body = req.body as { identifier?: string; password?: string };
+    const body = req.body as { whatsappNumber?: string; identifier?: string; password?: string };
     const payload = {
-      identifier: String(body.identifier || ''),
+      whatsappNumber: String(body.whatsappNumber ?? body.identifier ?? ''),
       password: String(body.password || ''),
     };
     const result = isSupabaseConfigured()
@@ -417,34 +420,31 @@ app.post('/api/customer/auth/login', async (req, res) => {
 app.post('/api/customer/auth/forgot-password', async (req, res) => {
   try {
     const body = req.body as {
-      email?: string;
       whatsappNumber?: string;
       newPassword?: string;
     };
+    const cleanPhone = String(body.whatsappNumber || '').replace(/\D/g, '');
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      res.status(400).json({ error: 'Enter your registered 10-digit WhatsApp number.' });
+      return;
+    }
+
     if (isSupabaseConfigured()) {
-      const email = String(body.email || '').trim().toLowerCase();
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        res.status(400).json({ error: 'Enter the verified email address on your account.' });
-        return;
-      }
-      await sbSendPasswordRecovery(email, `${getSafeOrigin(req)}/account`);
-      res.json({
-        ok: true,
-        mode: 'email-link',
-        message: 'Password recovery email sent! Check your inbox to reset your password.',
+      res.status(400).json({
+        error:
+          'For account security, please contact Pari Collection store desk on WhatsApp to reset the password linked to your number.',
       });
       return;
     }
 
     const result = customerResetPasswordLocal({
-      whatsappNumber: String(body.whatsappNumber || ''),
-      email: String(body.email || ''),
+      whatsappNumber: cleanPhone,
       newPassword: String(body.newPassword || ''),
     });
     res.json({
       ...result,
       mode: 'instant-verified',
-      message: 'Password reset successfully. Sign in with your new password.',
+      message: 'Password reset successfully. Sign in with your WhatsApp number and new password.',
     });
   } catch (err) {
     res.status(400).json({

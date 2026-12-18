@@ -231,10 +231,22 @@ export default function App() {
   const isStaffSignedIn = Boolean(adminActor && getAuthToken());
   const isAdminSignedIn = isStaffSignedIn && adminRole !== 'cashier';
 
-  function handleRegistered(result: { customer: Customer; coupon: Coupon; isReturning: boolean }) {
+  function handleRegistered(result: {
+    customer: Customer;
+    coupon: Coupon;
+    isReturning: boolean;
+    token?: string;
+    profile?: CustomerProfile;
+  }) {
     setRegistrationResult(result);
     setActiveCardCode(result.coupon.code);
-    navigate(ROUTES.SUCCESS);
+    if (result.token && result.profile) {
+      setCustomerToken(result.token);
+      setCustomerProfile(result.profile);
+      navigate(ROUTES.ACCOUNT, { replace: true });
+      return;
+    }
+    navigate(ROUTES.ACCOUNT, { replace: true });
   }
 
   function renderCustomerPortalRoute(tab: PortalTab): ReactNode {
@@ -397,23 +409,27 @@ export default function App() {
           <Route
             path={ROUTES.PRIME_MEMBERSHIP}
             element={
-              <>
-                <PageMeta
-                  title="Join Prime Membership & Get Scratch Card – Pari Collection"
-                  description="Register in seconds for Pari Collection Prime Membership and unlock your instant pre-assigned Lucky Shopping Scratch Card."
-                  canonicalPath={ROUTES.PRIME_MEMBERSHIP}
-                />
-                <div className="bg-[#FFFCFA] border-b border-[#1F1419]/8">
-                  <div className="max-w-6xl mx-auto px-4 md:px-7 py-3">
-                    <Breadcrumbs items={[{ label: 'Home', to: ROUTES.HOME }, { label: 'Prime Membership' }]} />
+              isCustomerSignedIn ? (
+                <Navigate to={ROUTES.ACCOUNT} replace />
+              ) : (
+                <>
+                  <PageMeta
+                    title="Join Prime Membership & Get Scratch Card – Pari Collection"
+                    description="Register in seconds for Pari Collection Prime Membership and unlock your instant pre-assigned Lucky Shopping Scratch Card."
+                    canonicalPath={ROUTES.PRIME_MEMBERSHIP}
+                  />
+                  <div className="bg-[#FFFCFA] border-b border-[#1F1419]/8">
+                    <div className="max-w-6xl mx-auto px-4 md:px-7 py-3">
+                      <Breadcrumbs items={[{ label: 'Home', to: ROUTES.HOME }, { label: 'Prime Membership' }]} />
+                    </div>
                   </div>
-                </div>
-                <RegisterPage
-                  lang={lang}
-                  onRegistered={handleRegistered}
-                  onGoLogin={() => navigate(ROUTES.LOGIN)}
-                />
-              </>
+                  <RegisterPage
+                    lang={lang}
+                    onRegistered={handleRegistered}
+                    onGoLogin={() => navigate(ROUTES.LOGIN)}
+                  />
+                </>
+              )
             }
           />
           <Route

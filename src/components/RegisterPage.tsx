@@ -7,7 +7,13 @@ import scratchPromoImg from '../assets/images/scratch_card_promo_1797447799422.j
 
 interface RegisterPageProps {
   lang: Language;
-  onRegistered: (result: { customer: Customer; coupon: Coupon; isReturning: boolean }) => void;
+  onRegistered: (result: {
+    customer: Customer;
+    coupon: Coupon;
+    isReturning: boolean;
+    token?: string;
+    profile?: import('../types.ts').CustomerProfile;
+  }) => void;
   onGoLogin?: () => void;
 }
 

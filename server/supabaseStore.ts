@@ -29,6 +29,7 @@ import type {
 import {
   REWARD_TIERS,
   constantTimeEquals,
+  createCustomerSessionToken,
   createSessionToken,
   generateQrToken,
   getRewardById,
@@ -928,7 +929,13 @@ export async function sbRegisterClubCustomer(input: {
   whatsappOptIn: boolean;
   privacyAccepted?: boolean;
   registrationSource?: string;
-}): Promise<{ customer: Customer; coupon: Coupon; isReturning: boolean }> {
+}): Promise<{
+  customer: Customer;
+  coupon: Coupon;
+  isReturning: boolean;
+  token: string;
+  profile: CustomerProfile;
+}> {
   const cleanName = input.name.trim();
   const cleanPhone = input.phone.replace(/\D/g, '');
   const cleanPassword = (input.password || '').trim();
@@ -952,6 +959,20 @@ export async function sbRegisterClubCustomer(input: {
   let isReturning = false;
 
   if (existingRows[0]) {
+    if (existingRows[0].is_blocked) {
+      throw new Error('Your account has been deactivated by store administration. Contact store support.');
+    }
+    const existingProfiles = await sbRequestSafe<DbProfileRow[]>(
+      `profiles?customer_id=eq.${encodeURIComponent(existingRows[0].id)}&limit=1`,
+      []
+    );
+    if (existingProfiles[0]?.is_blocked) {
+      throw new Error('Your account has been deactivated by store administration. Contact store support.');
+    }
+    if (existingProfiles[0]?.auth_user_id) {
+      throw new Error('An account with this WhatsApp number already exists. Please sign in.');
+    }
+
     isReturning = true;
     const updated = await patchCustomerSafe(`customers?id=eq.${encodeURIComponent(existingRows[0].id)}`, {
       name: cleanName,
@@ -987,57 +1008,66 @@ export async function sbRegisterClubCustomer(input: {
     customerRow = inserted[0];
   }
 
-  // If password provided and member doesn't have an Auth login yet, create Supabase Auth account
+  // If password provided, create Supabase Auth account so member can sign in next time
   let authUserId: string | null = null;
+  let sessionToken = '';
   if (cleanPassword) {
-    const existingProfiles = await sbRequestSafe<DbProfileRow[]>(
-      `profiles?customer_id=eq.${encodeURIComponent(customerRow.id)}&limit=1`,
-      []
-    );
-    if (!existingProfiles[0]?.auth_user_id) {
-      const authEmail = customerRow.email?.trim() || `${cleanPhone}@member.paricollection.local`;
-      try {
-        const created = await sbAuthRequest<{ id?: string; user?: { id: string } }>('admin/users', {
-          method: 'POST',
-          body: {
-            email: authEmail,
-            password: cleanPassword,
-            email_confirm: true,
-            user_metadata: {
-              full_name: cleanName,
-              whatsapp_number: cleanPhone,
-              customer_id: customerRow.id,
-              membership_level: customerRow.segment || 'New',
-            },
+    const authEmail = customerRow.email?.trim() || `${cleanPhone}@member.paricollection.local`;
+    try {
+      const created = await sbAuthRequest<{ id?: string; user?: { id: string } }>('admin/users', {
+        method: 'POST',
+        body: {
+          email: authEmail,
+          password: cleanPassword,
+          email_confirm: true,
+          user_metadata: {
+            full_name: cleanName,
+            whatsapp_number: cleanPhone,
+            customer_id: customerRow.id,
+            membership_level: customerRow.segment || 'New',
           },
-        });
-        authUserId = created.id || created.user?.id || null;
-      } catch {
-        // Fallback to public signup if admin API unavailable; ignore if user already exists
-        const signed = await sbAuthRequest<{ user?: { id: string } }>('signup', {
-          method: 'POST',
-          body: {
-            email: authEmail,
-            password: cleanPassword,
-            data: {
-              full_name: cleanName,
-              whatsapp_number: cleanPhone,
-              customer_id: customerRow.id,
-              membership_level: customerRow.segment || 'New',
-            },
+        },
+      });
+      authUserId = created.id || created.user?.id || null;
+    } catch {
+      // Fallback to public signup if admin API unavailable
+      const signed = await sbAuthRequest<{ user?: { id: string }; access_token?: string }>('signup', {
+        method: 'POST',
+        body: {
+          email: authEmail,
+          password: cleanPassword,
+          data: {
+            full_name: cleanName,
+            whatsapp_number: cleanPhone,
+            customer_id: customerRow.id,
+            membership_level: customerRow.segment || 'New',
           },
-        }).catch(() => null);
-        authUserId = signed?.user?.id || null;
-      }
+        },
+      }).catch(() => null);
+      authUserId = signed?.user?.id || null;
+      if (signed?.access_token) sessionToken = signed.access_token;
+    }
+
+    if (authUserId && !sessionToken) {
+      const tokenRes = await sbAuthRequest<{ access_token?: string }>('token?grant_type=password', {
+        method: 'POST',
+        body: { email: authEmail, password: cleanPassword },
+      }).catch(() => null);
+      if (tokenRes?.access_token) sessionToken = tokenRes.access_token;
     }
   }
 
+  if (!sessionToken) {
+    sessionToken = createCustomerSessionToken(customerRow.id);
+  }
+
   // Keep public.profiles synced with registered member (safe if table not yet migrated)
-  await ensureProfileForCustomer(customerRow, authUserId, customerRow.email || '', {
+  const profileRow = await ensureProfileForCustomer(customerRow, authUserId, customerRow.email || '', {
     full_name: customerRow.name,
     whatsapp_number: customerRow.phone,
     membership_level: customerRow.segment || 'New',
   });
+  const profile = mapProfile(profileRow, customerRow);
 
   // Record WhatsApp opt-in consent in newsletter_subscriptions when checked
   if (input.whatsappOptIn) {
@@ -1077,7 +1107,13 @@ export async function sbRegisterClubCustomer(input: {
     `coupons?customer_id=eq.${encodeURIComponent(customerRow.id)}&redeemed=eq.false&expiry_date=gte.${today}&limit=1`
   );
   if (openCoupons[0]) {
-    return { customer: mapCustomer(customerRow), coupon: mapCoupon(openCoupons[0]), isReturning };
+    return {
+      customer: mapCustomer(customerRow),
+      coupon: mapCoupon(openCoupons[0]),
+      isReturning,
+      token: sessionToken,
+      profile,
+    };
   }
 
   const [settingsRow, activeCampaigns] = await Promise.all([
@@ -1132,6 +1168,8 @@ export async function sbRegisterClubCustomer(input: {
     customer: mapCustomer(customerRow),
     coupon: mapCoupon(createdCoupon[0]),
     isReturning,
+    token: sessionToken,
+    profile,
   };
 }
 
@@ -2772,29 +2810,28 @@ export async function sbCustomerRegisterAuth(input: {
 }
 
 export async function sbCustomerLoginAuth(input: {
-  identifier: string;
+  whatsappNumber?: string;
+  identifier?: string;
   password: string;
 }): Promise<{ token: string; profile: CustomerProfile }> {
-  const raw = input.identifier.trim();
-  let email = raw.toLowerCase();
+  const raw = (input.whatsappNumber ?? input.identifier ?? '').trim();
+  const digits = raw.replace(/\D/g, '');
 
-  if (!email.includes('@')) {
-    const digits = raw.replace(/\D/g, '');
-    if (!/^[6-9]\d{9}$/.test(digits)) {
-      throw new Error('Enter a valid email address or 10-digit WhatsApp number.');
-    }
-    const profs = await sbRequestSafe<DbProfileRow[]>(
-      `profiles?whatsapp_number=eq.${encodeURIComponent(digits)}&limit=1`,
-      []
-    );
-    const custs = !profs[0]
-      ? await sbRequestSafe<DbCustomerRow[]>(
-          `customers?phone=eq.${encodeURIComponent(digits)}&limit=1`,
-          []
-        )
-      : [];
-    email = profs[0]?.email?.trim() || custs[0]?.email?.trim() || `${digits}@member.paricollection.local`;
+  if (raw.includes('@') || !/^[6-9]\d{9}$/.test(digits)) {
+    throw new Error('Please enter a valid 10-digit WhatsApp number.');
   }
+
+  const profs = await sbRequestSafe<DbProfileRow[]>(
+    `profiles?whatsapp_number=eq.${encodeURIComponent(digits)}&limit=1`,
+    []
+  );
+  const custs = !profs[0]
+    ? await sbRequestSafe<DbCustomerRow[]>(
+        `customers?phone=eq.${encodeURIComponent(digits)}&limit=1`,
+        []
+      )
+    : [];
+  const email = profs[0]?.email?.trim() || custs[0]?.email?.trim() || `${digits}@member.paricollection.local`;
 
   const tokenRes = await sbAuthRequest<{ access_token: string; user: { id: string } }>(
     'token?grant_type=password',
@@ -2806,6 +2843,31 @@ export async function sbCustomerLoginAuth(input: {
 
   const profile = await sbResolveCustomerFromBearer(tokenRes.access_token);
   return { token: tokenRes.access_token, profile };
+}
+
+export async function sbResolveCustomerById(customerId: string): Promise<CustomerProfile> {
+  const custs = await sbRequest<DbCustomerRow[]>(
+    `customers?id=eq.${encodeURIComponent(customerId)}&limit=1`
+  );
+  const custRow = custs[0];
+  if (!custRow) {
+    throw new Error('Customer account not found. Please sign in again.');
+  }
+  const profiles = await sbRequestSafe<DbProfileRow[]>(
+    `profiles?customer_id=eq.${encodeURIComponent(custRow.id)}&limit=1`,
+    []
+  );
+  const profileRow =
+    profiles[0] ||
+    (await ensureProfileForCustomer(custRow, null, custRow.email || '', {
+      full_name: custRow.name,
+      whatsapp_number: custRow.phone,
+      membership_level: custRow.segment || 'New',
+    }));
+  if (profileRow.is_blocked || custRow.is_blocked) {
+    throw new Error('Your account has been deactivated by store administration. Contact store support.');
+  }
+  return mapProfile(profileRow, custRow);
 }
 
 export async function sbResolveCustomerFromBearer(accessToken: string): Promise<CustomerProfile> {

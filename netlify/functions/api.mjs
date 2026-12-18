@@ -485,6 +485,29 @@ function verifyToken(authHeader) {
   }
 }
 
+function createCustomerToken(customerId) {
+  const payload = { customerId, scope: 'customer', iat: Date.now(), exp: Date.now() + 7 * 24 * 3600 * 1000 };
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_KEY).update(encoded).digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+function verifyCustomerToken(token) {
+  const [encoded, sig] = String(token || '').split('.');
+  if (!encoded || !sig) return null;
+  const expected = crypto.createHmac('sha256', SESSION_KEY).update(encoded).digest('base64url');
+  if (!constantTimeEquals(sig, expected)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    if (parsed.scope !== 'customer' || !parsed.exp || Date.now() > parsed.exp || !parsed.customerId) {
+      return null;
+    }
+    return { customerId: String(parsed.customerId) };
+  } catch {
+    return null;
+  }
+}
+
 function generateQrToken() {
   return crypto.randomBytes(24).toString('base64url');
 }
@@ -815,6 +838,30 @@ async function resolveCustomerFromBearer(authHeader) {
     throw new Error('Please sign in to your Customer Account.');
   }
   const token = authHeader.slice(7).trim();
+  const signedCustomer = verifyCustomerToken(token);
+  if (signedCustomer) {
+    const custs = await sbRequest(`customers?id=eq.${encodeURIComponent(signedCustomer.customerId)}&limit=1`);
+    const custRow = custs[0];
+    if (!custRow) {
+      throw new Error('Customer account not found. Please sign in again.');
+    }
+    const profiles = await sbRequestSafe(
+      `profiles?customer_id=eq.${encodeURIComponent(custRow.id)}&limit=1`,
+      []
+    );
+    const profileRow =
+      profiles[0] ||
+      (await ensureProfileForCustomer(custRow, null, custRow.email || '', {
+        full_name: custRow.name,
+        whatsapp_number: custRow.phone,
+        membership_level: custRow.segment || 'New',
+      }));
+    if (profileRow.is_blocked || custRow.is_blocked) {
+      throw new Error('Your account has been deactivated by store administration. Contact store support.');
+    }
+    return { token, profile: mapProfile(profileRow, custRow) };
+  }
+
   const user = await sbAuthRequest('user', { userBearerToken: token });
   const profiles = await sbRequestSafe(`profiles?auth_user_id=eq.${encodeURIComponent(user.id)}&limit=1`, []);
   let profileRow = profiles[0];
@@ -1064,6 +1111,26 @@ export async function handler(event) {
       let custRow = existing[0];
       const isReturning = Boolean(custRow);
       if (custRow) {
+        if (custRow.is_blocked) {
+          return jsonResponse(403, {
+            error: 'Your account has been deactivated by store administration. Contact store support.',
+          });
+        }
+        const existingProfiles = await sbRequestSafe(
+          `profiles?customer_id=eq.${encodeURIComponent(custRow.id)}&limit=1`,
+          []
+        );
+        if (existingProfiles[0]?.is_blocked) {
+          return jsonResponse(403, {
+            error: 'Your account has been deactivated by store administration. Contact store support.',
+          });
+        }
+        if (existingProfiles[0]?.auth_user_id) {
+          return jsonResponse(409, {
+            error: 'An account with this WhatsApp number already exists. Please sign in.',
+          });
+        }
+
         const updated = await patchCustomerSafe(`customers?id=eq.${encodeURIComponent(custRow.id)}`, {
           name: cleanName,
           city: cityValue || custRow.city,
@@ -1097,53 +1164,61 @@ export async function handler(event) {
       }
 
       let authUserId = null;
+      let sessionToken = '';
       if (cleanPassword) {
-        const existingProfiles = await sbRequestSafe(
-          `profiles?customer_id=eq.${encodeURIComponent(custRow.id)}&limit=1`,
-          []
-        );
-        if (!existingProfiles[0]?.auth_user_id) {
-          const authEmail = custRow.email?.trim() || `${cleanPhone}@member.paricollection.local`;
-          try {
-            const created = await sbAuthRequest('admin/users', {
-              method: 'POST',
-              body: {
-                email: authEmail,
-                password: cleanPassword,
-                email_confirm: true,
-                user_metadata: {
-                  full_name: cleanName,
-                  whatsapp_number: cleanPhone,
-                  customer_id: custRow.id,
-                  membership_level: custRow.segment || 'New',
-                },
+        const authEmail = custRow.email?.trim() || `${cleanPhone}@member.paricollection.local`;
+        try {
+          const created = await sbAuthRequest('admin/users', {
+            method: 'POST',
+            body: {
+              email: authEmail,
+              password: cleanPassword,
+              email_confirm: true,
+              user_metadata: {
+                full_name: cleanName,
+                whatsapp_number: cleanPhone,
+                customer_id: custRow.id,
+                membership_level: custRow.segment || 'New',
               },
-            });
-            authUserId = created?.id || created?.user?.id || null;
-          } catch {
-            const signed = await sbAuthRequest('signup', {
-              method: 'POST',
-              body: {
-                email: authEmail,
-                password: cleanPassword,
-                data: {
-                  full_name: cleanName,
-                  whatsapp_number: cleanPhone,
-                  customer_id: custRow.id,
-                  membership_level: custRow.segment || 'New',
-                },
+            },
+          });
+          authUserId = created?.id || created?.user?.id || null;
+        } catch {
+          const signed = await sbAuthRequest('signup', {
+            method: 'POST',
+            body: {
+              email: authEmail,
+              password: cleanPassword,
+              data: {
+                full_name: cleanName,
+                whatsapp_number: cleanPhone,
+                customer_id: custRow.id,
+                membership_level: custRow.segment || 'New',
               },
-            }).catch(() => null);
-            authUserId = signed?.user?.id || null;
-          }
+            },
+          }).catch(() => null);
+          authUserId = signed?.user?.id || null;
+          if (signed?.access_token) sessionToken = signed.access_token;
+        }
+        if (authUserId && !sessionToken) {
+          const tokenRes = await sbAuthRequest('token?grant_type=password', {
+            method: 'POST',
+            body: { email: authEmail, password: cleanPassword },
+          }).catch(() => null);
+          if (tokenRes?.access_token) sessionToken = tokenRes.access_token;
         }
       }
 
-      await ensureProfileForCustomer(custRow, authUserId, custRow.email || '', {
+      if (!sessionToken) {
+        sessionToken = createCustomerToken(custRow.id);
+      }
+
+      const profileRow = await ensureProfileForCustomer(custRow, authUserId, custRow.email || '', {
         full_name: custRow.name,
         whatsapp_number: custRow.phone,
         membership_level: custRow.segment || 'New',
       });
+      const profile = mapProfile(profileRow, custRow);
 
       if (whatsappOptIn) {
         const existingSub = await sbRequestSafe(
@@ -1182,7 +1257,13 @@ export async function handler(event) {
         `coupons?customer_id=eq.${encodeURIComponent(custRow.id)}&redeemed=eq.false&expiry_date=gte.${today}&limit=1`
       );
       if (open[0]) {
-        return jsonResponse(201, { customer: mapCustomer(custRow), coupon: mapCoupon(open[0]), isReturning });
+        return jsonResponse(201, {
+          customer: mapCustomer(custRow),
+          coupon: mapCoupon(open[0]),
+          isReturning,
+          token: sessionToken,
+          profile,
+        });
       }
 
       const reward = pickWeightedReward();
@@ -1216,7 +1297,13 @@ export async function handler(event) {
         custRow.id,
         `${cleanName} (${cleanPhone}) registered with coupon ${code} (${reward.shortLabel})`
       );
-      return jsonResponse(201, { customer: mapCustomer(custRow), coupon: mapCoupon(created[0]), isReturning });
+      return jsonResponse(201, {
+        customer: mapCustomer(custRow),
+        coupon: mapCoupon(created[0]),
+        isReturning,
+        token: sessionToken,
+        profile,
+      });
     }
 
     if (route.startsWith('/public/card/') && method === 'GET') {
@@ -1422,19 +1509,16 @@ export async function handler(event) {
     }
 
     if (route === '/customer/auth/login' && method === 'POST') {
-      const raw = String(body.identifier || '').trim();
-      let email = raw.toLowerCase();
-      if (!email.includes('@')) {
-        const digits = raw.replace(/\D/g, '');
-        if (!/^[6-9]\d{9}$/.test(digits)) {
-          return jsonResponse(400, { error: 'Enter a valid email address or 10-digit WhatsApp number.' });
-        }
-        const profs = await sbRequestSafe(`profiles?whatsapp_number=eq.${encodeURIComponent(digits)}&limit=1`, []);
-        const custs = !profs[0]
-          ? await sbRequestSafe(`customers?phone=eq.${encodeURIComponent(digits)}&limit=1`, [])
-          : [];
-        email = profs[0]?.email?.trim() || custs[0]?.email?.trim() || `${digits}@member.paricollection.local`;
+      const raw = String(body.whatsappNumber ?? body.identifier ?? '').trim();
+      const digits = raw.replace(/\D/g, '');
+      if (raw.includes('@') || !/^[6-9]\d{9}$/.test(digits)) {
+        return jsonResponse(400, { error: 'Please enter a valid 10-digit WhatsApp number.' });
       }
+      const profs = await sbRequestSafe(`profiles?whatsapp_number=eq.${encodeURIComponent(digits)}&limit=1`, []);
+      const custs = !profs[0]
+        ? await sbRequestSafe(`customers?phone=eq.${encodeURIComponent(digits)}&limit=1`, [])
+        : [];
+      const email = profs[0]?.email?.trim() || custs[0]?.email?.trim() || `${digits}@member.paricollection.local`;
       const tokenRes = await sbAuthRequest('token?grant_type=password', {
         method: 'POST',
         body: { email, password: String(body.password || '') },
@@ -1444,18 +1528,13 @@ export async function handler(event) {
     }
 
     if (route === '/customer/auth/forgot-password' && method === 'POST') {
-      const email = String(body.email || '').trim().toLowerCase();
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        return jsonResponse(400, { error: 'Enter the verified email address on your account.' });
+      const digits = String(body.whatsappNumber || '').replace(/\D/g, '');
+      if (!/^[6-9]\d{9}$/.test(digits)) {
+        return jsonResponse(400, { error: 'Enter your registered 10-digit WhatsApp number.' });
       }
-      await sbAuthRequest('recover', {
-        method: 'POST',
-        body: { email, redirect_to: `${getSafeSiteOrigin(event)}/account` },
-      });
-      return jsonResponse(200, {
-        ok: true,
-        mode: 'email-link',
-        message: 'Password recovery email sent! Check your inbox to reset your password.',
+      return jsonResponse(400, {
+        error:
+          'For account security, please contact Pari Collection store desk on WhatsApp to reset the password linked to your number.',
       });
     }
 

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowRight, KeyRound, Lock, Mail, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, KeyRound, Lock, ShieldCheck, Smartphone, Sparkles } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, setCustomerToken } from '../../api.ts';
 import { ROUTES } from '../../routes.ts';
@@ -30,10 +30,9 @@ export function CustomerAuthView({
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [googleUrl, setGoogleUrl] = useState<string | null>(null);
 
-  const [identifier, setIdentifier] = useState('');
+  const [whatsappNumber, setWhatsappNumber] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
 
-  const [forgotEmail, setForgotEmail] = useState('');
   const [forgotPhone, setForgotPhone] = useState('');
   const [forgotNewPassword, setForgotNewPassword] = useState('');
 
@@ -70,10 +69,15 @@ export function CustomerAuthView({
     e.preventDefault();
     setError(null);
     setSuccessMsg(null);
+    const cleanPhone = whatsappNumber.replace(/\D/g, '');
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      setError('Please enter a valid 10-digit WhatsApp number.');
+      return;
+    }
     setLoading(true);
     try {
       const res = await api.loginCustomerAccount({
-        identifier,
+        whatsappNumber: cleanPhone,
         password: loginPassword,
       });
       setCustomerToken(res.token);
@@ -89,11 +93,15 @@ export function CustomerAuthView({
     e.preventDefault();
     setError(null);
     setSuccessMsg(null);
+    const cleanPhone = forgotPhone.replace(/\D/g, '');
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      setError('Please enter your registered 10-digit WhatsApp number.');
+      return;
+    }
     setLoading(true);
     try {
       const res = await api.forgotCustomerPassword({
-        email: forgotEmail,
-        whatsappNumber: forgotPhone.trim() || undefined,
+        whatsappNumber: cleanPhone,
         newPassword: forgotNewPassword.trim() || undefined,
       });
       setSuccessMsg(res.message);
@@ -228,18 +236,21 @@ export function CustomerAuthView({
                 <form onSubmit={(e) => void handleLoginSubmit(e)} className="space-y-4">
                   <div>
                     <label htmlFor="cust-login-id" className="block text-sm font-medium text-[#1F1419] mb-1.5">
-                      Email Address or 10-Digit WhatsApp Number
+                      10-Digit WhatsApp Number
                     </label>
                     <div className="relative">
-                      <Mail className="w-4 h-4 text-[#7A626D] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <Smartphone className="w-4 h-4 text-[#7A626D] absolute left-3.5 top-1/2 -translate-y-1/2" />
                       <input
                         id="cust-login-id"
-                        type="text"
+                        type="tel"
+                        inputMode="numeric"
+                        autoComplete="tel"
+                        maxLength={10}
                         required
-                        value={identifier}
-                        onChange={(e) => setIdentifier(e.target.value)}
-                        placeholder="you@example.com or 98XXXXXXXX"
-                        className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-[#1F1419]/15 text-sm text-[#1F1419] focus:outline-none focus:border-[#C2185B]"
+                        value={whatsappNumber}
+                        onChange={(e) => setWhatsappNumber(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                        placeholder="98XXXXXXXX"
+                        className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-[#1F1419]/15 text-sm tabular-nums text-[#1F1419] focus:outline-none focus:border-[#C2185B]"
                       />
                     </div>
                   </div>
@@ -310,55 +321,47 @@ export function CustomerAuthView({
                     <span>Reset Account Password</span>
                   </div>
                   <p className="text-xs text-[#5C4650]">
-                    Enter the email address registered on your Pari Collection account to receive a password reset link.
+                    Enter your registered 10-digit WhatsApp number and set a new password for your Pari Collection account.
                   </p>
 
                   <div>
-                    <label htmlFor="forgot-email" className="block text-sm font-medium text-[#1F1419] mb-1.5">
-                      Account Email Address *
+                    <label htmlFor="forgot-phone" className="block text-sm font-medium text-[#1F1419] mb-1.5">
+                      Registered 10-Digit WhatsApp Number *
                     </label>
-                    <input
-                      id="forgot-email"
-                      type="email"
-                      required
-                      value={forgotEmail}
-                      onChange={(e) => setForgotEmail(e.target.value)}
-                      placeholder="you@example.com"
-                      className="w-full min-h-[44px] px-4 rounded-xl border border-[#1F1419]/15 text-sm text-[#1F1419] focus:outline-none focus:border-[#C2185B]"
-                    />
+                    <div className="relative">
+                      <Smartphone className="w-4 h-4 text-[#7A626D] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        id="forgot-phone"
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        required
+                        value={forgotPhone}
+                        onChange={(e) => setForgotPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                        placeholder="98XXXXXXXX"
+                        className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-[#1F1419]/15 text-sm tabular-nums text-[#1F1419] focus:outline-none focus:border-[#C2185B]"
+                      />
+                    </div>
                   </div>
 
                   <div>
-                    <label htmlFor="forgot-phone" className="block text-sm font-medium text-[#1F1419] mb-1.5">
-                      Registered WhatsApp Number (for local quick verification)
+                    <label htmlFor="forgot-newpass" className="block text-sm font-medium text-[#1F1419] mb-1.5">
+                      New Password *
                     </label>
-                    <input
-                      id="forgot-phone"
-                      type="tel"
-                      maxLength={10}
-                      value={forgotPhone}
-                      onChange={(e) => setForgotPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                      placeholder="Optional 10-digit mobile number"
-                      className="w-full min-h-[44px] px-4 rounded-xl border border-[#1F1419]/15 text-sm tabular-nums text-[#1F1419] focus:outline-none focus:border-[#C2185B]"
-                    />
-                  </div>
-
-                  {forgotPhone.length === 10 && (
-                    <div>
-                      <label htmlFor="forgot-newpass" className="block text-sm font-medium text-[#1F1419] mb-1.5">
-                        New Password (if using instant offline reset)
-                      </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-[#7A626D] absolute left-3.5 top-1/2 -translate-y-1/2" />
                       <input
                         id="forgot-newpass"
                         type="password"
+                        required
                         minLength={6}
                         value={forgotNewPassword}
                         onChange={(e) => setForgotNewPassword(e.target.value)}
                         placeholder="Min 6 characters"
-                        className="w-full min-h-[44px] px-4 rounded-xl border border-[#1F1419]/15 text-sm text-[#1F1419] focus:outline-none focus:border-[#C2185B]"
+                        className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-[#1F1419]/15 text-sm text-[#1F1419] focus:outline-none focus:border-[#C2185B]"
                       />
                     </div>
-                  )}
+                  </div>
 
                   <div className="flex items-center gap-3">
                     <button

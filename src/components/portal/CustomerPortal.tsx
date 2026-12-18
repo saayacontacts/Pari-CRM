@@ -132,7 +132,6 @@ export function CustomerPortal({ initialProfile, activeTab, onLogout }: Customer
   // Profile form state
   const [fullName, setFullName] = useState(initialProfile.fullName);
   const [whatsappNumber, setWhatsappNumber] = useState(initialProfile.whatsappNumber);
-  const [email, setEmail] = useState(initialProfile.email);
   const [city, setCity] = useState(initialProfile.city);
   const [birthday, setBirthday] = useState(initialProfile.birthday);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -159,7 +158,6 @@ export function CustomerPortal({ initialProfile, activeTab, onLogout }: Customer
       setData(res);
       setFullName(res.profile.fullName);
       setWhatsappNumber(res.profile.whatsappNumber);
-      setEmail(res.profile.email);
       setCity(res.profile.city);
       setBirthday(res.profile.birthday);
     } catch (err) {
@@ -207,7 +205,6 @@ export function CustomerPortal({ initialProfile, activeTab, onLogout }: Customer
       await api.updateCustomerProfile({
         fullName,
         whatsappNumber,
-        email,
         city,
         birthday,
       });
@@ -1450,20 +1447,6 @@ export function CustomerPortal({ initialProfile, activeTab, onLogout }: Customer
                         ? 'WhatsApp number verified for store coupons & purchase receipts.'
                         : 'Enter your active 10-digit WhatsApp number to verify it.'}
                     </p>
-                  </div>
-
-                  <div>
-                    <label htmlFor="prof-email" className="block text-sm font-medium text-[#1F1419] mb-1">
-                      Email Address
-                    </label>
-                    <input
-                      id="prof-email"
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@example.com"
-                      className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#1F1419]/15 text-sm text-[#1F1419]"
-                    />
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">

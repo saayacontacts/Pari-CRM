@@ -169,7 +169,7 @@ export const PUBLIC_PAGE_CATALOG: PublicPageMetaEntry[] = [
     label: 'Customer Login',
     title: 'Customer Login – Pari Collection Member Portal',
     description:
-      'Sign in to your Pari Collection Customer Account using your WhatsApp number, email, or Google to view coupons and scratch cards.',
+      'Sign in to your Pari Collection Customer Account using your 10-digit WhatsApp number to view coupons and scratch cards.',
     includeInSitemap: true,
   },
   {
@@ -185,7 +185,7 @@ export const PUBLIC_PAGE_CATALOG: PublicPageMetaEntry[] = [
     label: 'Forgot Password',
     title: 'Reset Customer Password – Pari Collection',
     description:
-      'Recover or reset your Pari Collection Customer Portal password securely using your email or registered WhatsApp mobile number.',
+      'Recover or reset your Pari Collection Customer Portal password using your registered 10-digit WhatsApp mobile number.',
     includeInSitemap: false,
   },
   {

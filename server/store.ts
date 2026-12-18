@@ -1100,7 +1100,13 @@ export function registerClubCustomer(input: {
   whatsappOptIn: boolean;
   privacyAccepted?: boolean;
   registrationSource?: string;
-}): { customer: Customer; coupon: Coupon; isReturning: boolean } {
+}): {
+  customer: Customer;
+  coupon: Coupon;
+  isReturning: boolean;
+  token: string;
+  profile: CustomerProfile;
+} {
   const db = readDatabase();
   const cleanName = input.name.trim();
   const cleanPhone = input.phone.replace(/\D/g, '');
@@ -1119,6 +1125,13 @@ export function registerClubCustomer(input: {
   let isReturning = false;
 
   if (customer) {
+    if (customer.isBlocked) {
+      throw new Error('This account has been deactivated. Contact store support.');
+    }
+    const existingAuth = (db.customerAuths || []).find((a) => a.customerId === customer!.id);
+    if (existingAuth) {
+      throw new Error('An account with this WhatsApp number already exists. Please sign in.');
+    }
     isReturning = true;
     customer.name = cleanName;
     if (input.city?.trim()) customer.city = input.city.trim();
@@ -1166,7 +1179,13 @@ export function registerClubCustomer(input: {
 
   if (existingOpenCoupon) {
     writeDatabase(db);
-    return { customer, coupon: existingOpenCoupon, isReturning };
+    return {
+      customer,
+      coupon: existingOpenCoupon,
+      isReturning,
+      token: createCustomerSessionToken(customer.id),
+      profile: toProfile(customer, customer.email || ''),
+    };
   }
 
   // Pre-assign reward BEFORE issuing the card
@@ -1208,7 +1227,13 @@ export function registerClubCustomer(input: {
   });
 
   writeDatabase(db);
-  return { customer, coupon: newCoupon, isReturning };
+  return {
+    customer,
+    coupon: newCoupon,
+    isReturning,
+    token: createCustomerSessionToken(customer.id),
+    profile: toProfile(customer, customer.email || ''),
+  };
 }
 
 export function getPublicCardByCode(code: string): {
@@ -2677,28 +2702,24 @@ export function customerRegisterLocal(input: {
 }
 
 export function customerLoginLocal(input: {
-  identifier: string;
+  whatsappNumber?: string;
+  identifier?: string;
   password: string;
 }): { token: string; profile: CustomerProfile } {
   const db = readDatabase();
   const auths = db.customerAuths || [];
-  const rawId = input.identifier.trim();
-  const emailNorm = rawId.toLowerCase();
+  const rawId = (input.whatsappNumber ?? input.identifier ?? '').trim();
   const digits = rawId.replace(/\D/g, '');
 
-  let customer: Customer | undefined;
-  let authRec: CustomerAuthRecord | undefined;
-
-  if (emailNorm.includes('@')) {
-    authRec = auths.find((a) => a.email && a.email.toLowerCase() === emailNorm);
-    if (authRec) customer = db.customers.find((c) => c.id === authRec!.customerId);
-  } else if (/^[6-9]\d{9}$/.test(digits)) {
-    customer = db.customers.find((c) => c.phone === digits);
-    if (customer) authRec = auths.find((a) => a.customerId === customer!.id);
+  if (rawId.includes('@') || !/^[6-9]\d{9}$/.test(digits)) {
+    throw new Error('Please enter a valid 10-digit WhatsApp number.');
   }
 
+  const customer = db.customers.find((c) => c.phone === digits);
+  const authRec = customer ? auths.find((a) => a.customerId === customer.id) : undefined;
+
   if (!customer || !authRec || !verifyPasswordHash(input.password, authRec.passwordHash)) {
-    throw new Error('Invalid email/WhatsApp number or password.');
+    throw new Error('Invalid WhatsApp number or password.');
   }
   if (customer.isBlocked) {
     throw new Error('Your account has been deactivated by store administration. Contact boutique support.');
@@ -2712,12 +2733,13 @@ export function customerLoginLocal(input: {
 
 export function customerResetPasswordLocal(input: {
   whatsappNumber: string;
-  email: string;
   newPassword: string;
 }): { ok: true } {
   const db = readDatabase();
   const cleanPhone = input.whatsappNumber.replace(/\D/g, '');
-  const cleanEmail = input.email.trim().toLowerCase();
+  if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+    throw new Error('Please enter a valid 10-digit WhatsApp number.');
+  }
   if (input.newPassword.trim().length < 6) {
     throw new Error('New password must be at least 6 characters.');
   }
@@ -2727,8 +2749,8 @@ export function customerResetPasswordLocal(input: {
     ? (db.customerAuths || []).find((a) => a.customerId === customer.id)
     : undefined;
 
-  if (!customer || !authRec || (authRec.email && authRec.email.toLowerCase() !== cleanEmail)) {
-    throw new Error('We could not verify that WhatsApp number and email combination.');
+  if (!customer || !authRec) {
+    throw new Error('No password-protected account found for this WhatsApp number.');
   }
   authRec.passwordHash = hashPassword(input.newPassword);
   writeDatabase(db);
