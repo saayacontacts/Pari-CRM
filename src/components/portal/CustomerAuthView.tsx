@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowRight, KeyRound, Lock, ShieldCheck, Smartphone, Sparkles } from 'lucide-react';
+import { ArrowRight, BadgeCheck, KeyRound, Lock, ShieldCheck, Smartphone } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, setCustomerToken } from '../../api.ts';
 import { ROUTES } from '../../routes.ts';
@@ -32,6 +32,7 @@ export function CustomerAuthView({
 
   const [whatsappNumber, setWhatsappNumber] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
 
   const [forgotPhone, setForgotPhone] = useState('');
   const [forgotNewPassword, setForgotNewPassword] = useState('');
@@ -80,7 +81,7 @@ export function CustomerAuthView({
         whatsappNumber: cleanPhone,
         password: loginPassword,
       });
-      setCustomerToken(res.token);
+      setCustomerToken(res.token, rememberMe);
       onAuthenticated(res.profile);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in.');
@@ -160,7 +161,7 @@ export function CustomerAuthView({
 
           <div className="rounded-2xl border border-[#F0D78C] bg-gradient-to-br from-[#FFF9E6] via-white to-[#FCE4EC]/50 p-5 space-y-3">
             <div className="flex items-start gap-3">
-              <Sparkles className="w-5 h-5 text-[#C2185B] shrink-0 mt-0.5" />
+              <BadgeCheck className="w-5 h-5 text-[#C2185B] shrink-0 mt-0.5" />
               <div>
                 <p className="text-sm font-semibold text-[#1F1419]">Dedicated Customer ID</p>
                 <p className="text-xs text-[#5C4650] mt-0.5">
@@ -280,6 +281,17 @@ export function CustomerAuthView({
                       />
                     </div>
                   </div>
+
+                  <label className="flex items-center gap-2.5 cursor-pointer">
+                    <input
+                      id="cust-remember-me"
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                      className="w-4 h-4 accent-[#C2185B]"
+                    />
+                    <span className="text-sm text-[#5C4650]">Keep me signed in on this device</span>
+                  </label>
 
                   <button
                     type="submit"

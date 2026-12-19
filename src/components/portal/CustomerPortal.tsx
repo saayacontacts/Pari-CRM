@@ -20,7 +20,6 @@ import {
   QrCode,
   Receipt,
   RefreshCw,
-  Sparkles,
   Tag,
   Ticket,
   User,
@@ -446,7 +445,7 @@ export function CustomerPortal({ initialProfile, activeTab, onLogout }: Customer
     { id: 'home', to: ROUTES.ACCOUNT, label: 'Customer Dashboard', icon: Home },
     { id: 'profile', to: ROUTES.ACCOUNT_PROFILE, label: 'My Profile', icon: User },
     { id: 'coupons', to: ROUTES.ACCOUNT_COUPONS, label: 'My Coupons', icon: Ticket, badge: stats.activeCoupons },
-    { id: 'scratch', to: ROUTES.ACCOUNT_SCRATCH_CARDS, label: 'My Scratch Cards', icon: Sparkles, badge: stats.availableScratchCards },
+    { id: 'scratch', to: ROUTES.ACCOUNT_SCRATCH_CARDS, label: 'My Scratch Cards', icon: Gift, badge: stats.availableScratchCards },
     { id: 'purchases', to: ROUTES.ACCOUNT_PURCHASES, label: 'My Purchase History', icon: Receipt },
     { id: 'rewards', to: ROUTES.ACCOUNT_REWARDS, label: 'My Rewards & Offers', icon: Tag },
     { id: 'notifications', to: ROUTES.ACCOUNT_NOTIFICATIONS, label: 'My Notifications', icon: Bell, badge: unreadNotifications },
@@ -922,7 +921,7 @@ export function CustomerPortal({ initialProfile, activeTab, onLogout }: Customer
 
               {filteredScratchCards.length === 0 ? (
                 <div className="bg-white rounded-2xl border border-[#1F1419]/10 p-10 text-center space-y-2">
-                  <Sparkles className="w-8 h-8 text-[#C2185B] mx-auto" />
+                  <Gift className="w-8 h-8 text-[#C2185B] mx-auto" />
                   <p className="text-sm font-semibold text-[#1F1419]">
                     {scratchCards.length === 0
                       ? 'No scratch cards assigned yet'
@@ -1669,7 +1668,7 @@ export function CustomerPortal({ initialProfile, activeTab, onLogout }: Customer
             }`
           }
         >
-          <Sparkles className="w-4 h-4" />
+          <Gift className="w-4 h-4" />
           <span className="leading-tight text-center">Scratch Cards</span>
         </NavLink>
         <NavLink

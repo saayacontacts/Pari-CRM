@@ -1,4 +1,4 @@
-import { MessageCircle, Sparkles } from 'lucide-react';
+import { Gift, MessageCircle } from 'lucide-react';
 import { getCopy } from '../i18n.ts';
 import type { Coupon, Customer, Language } from '../types.ts';
 import { BrandLogo } from './BrandLogo.tsx';
@@ -74,7 +74,7 @@ export function SuccessPage({
               onClick={() => onOpenScratch(coupon.code)}
               className="flex-1 min-h-[48px] px-6 py-3 rounded-lg bg-[#C2185B] text-white font-semibold text-sm hover:bg-[#A01149] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
             >
-              <Sparkles className="w-4 h-4" />
+              <Gift className="w-4 h-4" />
               {t.openScratchBtn}
             </button>
 

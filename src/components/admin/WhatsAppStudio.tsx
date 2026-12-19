@@ -9,7 +9,6 @@ import {
   Gift,
   MessageCircle,
   Search,
-  Sparkles,
 } from 'lucide-react';
 import { api } from '../../api.ts';
 import type { Coupon, Customer, CustomerSegment, RewardId, StoreSettings } from '../../types.ts';
@@ -396,7 +395,7 @@ export function WhatsAppStudio({
                 onClick={() => void handleBulkIssueCards()}
                 className="w-full min-h-[42px] px-4 py-2 rounded-lg bg-[#C2185B] text-white text-xs font-semibold hover:bg-[#A01149] disabled:opacity-50 inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5" />
+                <Gift className="w-3.5 h-3.5" />
                 {issuingBulk
                   ? 'Assigning Scratch Cards...'
                   : `Assign Scratch Cards to Selected (${selectedCustomers.length})`}

@@ -10,7 +10,7 @@ import {
   Phone,
   Send,
   ShieldCheck,
-  Sparkles,
+  Gift,
   Star,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -212,7 +212,7 @@ export function InfoPages({ mode, config, configLoading = false, configError = n
                 View Latest Offers
               </Link>
               <Link
-                to={ROUTES.PRIME_MEMBERSHIP}
+                to={ROUTES.REGISTER}
                 className="min-h-[44px] px-5 rounded-xl border border-[#1F1419]/20 text-sm font-semibold text-[#1F1419] hover:border-[#C2185B] inline-flex items-center"
               >
                 Join Prime Membership
@@ -241,7 +241,7 @@ export function InfoPages({ mode, config, configLoading = false, configError = n
               </div>
             ) : !config?.activeOffers || config.activeOffers.length === 0 ? (
               <div className="bg-white rounded-2xl border border-[#1F1419]/10 p-8 text-center space-y-3">
-                <Sparkles className="w-7 h-7 text-[#C2185B] mx-auto" />
+                <Gift className="w-7 h-7 text-[#C2185B] mx-auto" />
                 <p className="text-sm font-semibold text-[#1F1419]">
                   {config?.activeCampaignName || 'Festive Store Rewards Active'}
                 </p>

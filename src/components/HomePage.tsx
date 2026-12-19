@@ -1,11 +1,14 @@
-import { ArrowRight, Gift, MapPin, QrCode, Sparkles } from 'lucide-react';
+import { useState } from 'react';
+import { Crown, Gift, MessageCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getCopy } from '../i18n.ts';
 import { ROUTES } from '../routes.ts';
 import type { Language, PublicConfig } from '../types.ts';
-import showcaseImg from '../assets/images/boutique_showcase_1797447797439.jpg';
-import ethnicEditImg from '../assets/images/ethnic_wear_edit_1797447798400.jpg';
-import scratchPromoImg from '../assets/images/scratch_card_promo_1797447799422.jpg';
+import primeProgramHeroImg from '../assets/images/prime_program_hero_pari_1797706385733.jpg';
+import primeMemberCollectionImg from '../assets/images/prime_member_collection_1797705084004.jpg';
+import primeScratchEnvelopeImg from '../assets/images/prime_scratch_envelope_1797705070183.jpg';
+import { GuestScratchModal } from './GuestScratchModal.tsx';
+import { MysteryRewardsSection } from './MysteryRewardsSection.tsx';
 import { PageMeta } from './PageMeta.tsx';
 
 interface HomePageProps {
@@ -15,7 +18,8 @@ interface HomePageProps {
 
 export function HomePage({ config, lang }: HomePageProps) {
   const t = getCopy(lang);
-  const tiers = config?.rewardTiers || [];
+  const [guestScratchOpen, setGuestScratchOpen] = useState(false);
+  const whatsAppGroupUrl = 'https://chat.whatsapp.com/K1eqnserjr54kb6Fnlq6Jc';
 
   return (
     <div className="bg-white">
@@ -37,160 +41,178 @@ export function HomePage({ config, lang }: HomePageProps) {
           {/* 2-Column Editorial Hero Split */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
             <div className="lg:col-span-6 flex flex-col justify-center">
-              <h1 className="font-display text-3xl md:text-5xl font-bold text-[#1F1419] leading-[1.14] text-balance mb-4">
+              <h1 className="font-display text-3xl md:text-5xl font-bold text-[#1F1419] leading-[1.12] text-balance mb-4">
                 {t.heroTitle}
               </h1>
-              <p className="text-base text-[#5C4650] max-w-[52ch] mb-7 leading-relaxed">
-                {t.heroSubtitle}
+
+              <p className="text-sm md:text-base text-[#5C4650] max-w-[54ch] mb-6 leading-relaxed">
+                {lang === 'hi' ? (
+                  <>
+                    <strong className="font-semibold text-[#1F1419]">
+                      {config?.shopName || 'परी कलेक्शन'} प्राइम मेंबरशिप प्रोग्राम
+                    </strong>{' '}
+                    हमारे स्टोर ग्राहकों के लिए एक बिल्कुल मुफ्त लॉयल्टी और रिवॉर्ड प्रोग्राम है।
+                    सिर्फ अपने 10 अंकों के व्हाट्सएप नंबर से जुड़ें और तुरंत डिजिटल मेंबर आईडी, लकी
+                    स्क्रैच कार्ड, फेस्टिव छूट और स्टोर काउंटर पर रिडीम होने वाले खास उपहार पाएं।
+                  </>
+                ) : (
+                  <>
+                    The{' '}
+                    <strong className="font-semibold text-[#1F1419]">
+                      {config?.shopName || 'Pari Collection'} Prime Membership Program
+                    </strong>{' '}
+                    is our free in-store loyalty and rewards program for shoppers. Join once with
+                    your 10-digit WhatsApp number to receive a digital Member ID, unlock lucky
+                    scratch cards with instant discounts and surprise gifts, get early access to
+                    festive offers, and redeem every reward easily at our store counter.
+                  </>
+                )}
               </p>
 
-              <div className="flex flex-col sm:flex-row gap-3 mb-7">
-                <Link
-                  to={ROUTES.PRIME_MEMBERSHIP}
-                  className="min-h-[48px] px-6 py-3 rounded-lg bg-[#C2185B] text-white font-semibold text-sm hover:bg-[#A01149] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
-                >
-                  <QrCode className="w-4 h-4" />
-                  {t.heroPrimaryBtn}
-                </Link>
-                <Link
-                  to={ROUTES.OFFERS}
-                  className="min-h-[48px] px-6 py-3 rounded-lg bg-[#FFF9E6] border border-[#F0D78C] text-[#634400] font-semibold text-sm hover:bg-[#FDF0C8] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  {t.heroSecondaryBtn}
-                </Link>
+              <div className="divide-y divide-[#1F1419]/8 border-y border-[#1F1419]/8 mb-6 text-sm">
+                <div className="py-2.5 flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
+                  <span className="font-semibold text-[#1F1419] shrink-0">Digital Member ID</span>
+                  <span className="hidden sm:inline text-[#C2185B]/60" aria-hidden="true">·</span>
+                  <span className="text-[#5C4650]">Instant signup with your 10-digit WhatsApp number</span>
+                </div>
+                <div className="py-2.5 flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
+                  <span className="font-semibold text-[#1F1419] shrink-0">Scratch &amp; Save</span>
+                  <span className="hidden sm:inline text-[#C2185B]/60" aria-hidden="true">·</span>
+                  <span className="text-[#5C4650]">Pre-assigned festive discounts &amp; surprise store gifts</span>
+                </div>
+                <div className="py-2.5 flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
+                  <span className="font-semibold text-[#1F1419] shrink-0">In-Store Vault</span>
+                  <span className="hidden sm:inline text-[#C2185B]/60" aria-hidden="true">·</span>
+                  <span className="text-[#5C4650]">Keep coupons, rewards &amp; purchase history in one account</span>
+                </div>
               </div>
 
-              {config?.storeAddress && (
+              <div className="flex flex-col sm:flex-row gap-3 mb-3.5">
                 <Link
-                  to={ROUTES.STORE_LOCATION}
-                  className="flex items-start gap-2.5 text-sm text-[#5C4650] hover:text-[#C2185B] transition-colors"
+                  to={ROUTES.REGISTER}
+                  className="min-h-[42px] px-5 rounded-xl bg-[#C2185B] hover:bg-[#A01149] text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
                 >
-                  <MapPin className="w-4 h-4 text-[#C2185B] shrink-0 mt-0.5" />
-                  <span>{config.storeAddress}</span>
+                  <Crown className="w-4 h-4" />
+                  <span>{t.heroPrimaryBtn}</span>
                 </Link>
-              )}
+                <a
+                  href={whatsAppGroupUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[42px] px-5 rounded-xl bg-[#128C4A] hover:bg-[#0E723C] text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>{lang === 'hi' ? 'व्हाट्सएप ग्रुप से जुड़ें' : 'Join WhatsApp Group'}</span>
+                </a>
+              </div>
+
+              <p className="text-xs text-[#5C4650]">
+                Already registered?{' '}
+                <Link
+                  to={ROUTES.LOGIN}
+                  className="font-semibold text-[#C2185B] hover:underline underline-offset-2"
+                >
+                  Sign in to My Account
+                </Link>
+              </p>
             </div>
 
             <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
-              <div className="sm:col-span-2 rounded-2xl overflow-hidden border border-[#F3CDDB] bg-[#FFF3F7] aspect-[16/9]">
-                <img
-                  src={showcaseImg}
-                  alt="Pari Collection women's fashion store showroom interior"
-                  className="w-full h-full object-cover"
-                  referrerPolicy="no-referrer"
-                />
-              </div>
-              <div className="rounded-xl overflow-hidden border border-[#1F1419]/10 bg-[#FFF3F7] aspect-[4/3]">
-                <img
-                  src={ethnicEditImg}
-                  alt="Rose silk saree, marigold embroidered kurti, and gold jhumkas at Pari Collection"
-                  className="w-full h-full object-cover"
-                  referrerPolicy="no-referrer"
-                />
-              </div>
-              <div className="rounded-xl overflow-hidden border border-[#F0D78C] bg-[#FFF9E6] aspect-[4/3]">
-                <img
-                  src={scratchPromoImg}
-                  alt="Pari Collection gift envelope with champagne gold ribbon"
-                  className="w-full h-full object-cover"
-                  referrerPolicy="no-referrer"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Mystery Reward Teasers */}
-      <section className="bg-[#FFF3F7] border-b border-[#F3CDDB] py-12 md:py-16">
-        <div className="max-w-6xl mx-auto px-4 md:px-7">
-          <div className="max-w-2xl mb-8">
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#C2185B] mb-2">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>{config?.activeCampaignName || 'Lucky Shopping Scratch Card'} · Sealed Surprises</span>
-            </p>
-            <h2 className="font-display text-2xl md:text-3xl font-bold text-[#1F1419] text-balance mb-2">
-              What Surprise Reward Is Sealed Inside Your Card?
-            </h2>
-            <p className="text-sm md:text-base text-[#5C4650]">
-              Every Prime Member receives a mystery silver-sealed card with a guaranteed store surprise inside. Join and scratch yours to uncover which reward you unlocked!
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-            {tiers.map((tier, index) => {
-              const teaserById: Record<string, string> = {
-                off50: 'Instant surprise savings waiting behind the silver seal!',
-                off100: 'A festive celebration reward ready to unwrap!',
-                off150: 'Golden jackpot store treat — could this be yours?',
-                pct5: 'Extra percentage delight unlocked at our counter!',
-                pct10: 'VIP festive treat sealed exclusively for lucky members!',
-                special_gift: 'A handpicked complimentary store gift awaits!',
-                next_coupon: 'A bonus surprise reward for your next visit!',
-              };
-              const teaser = teaserById[tier.id] || 'Exclusive store surprise sealed inside — scratch to reveal!';
-
-              return (
-                <Link
-                  key={tier.id}
-                  to={ROUTES.PRIME_MEMBERSHIP}
-                  className="group relative overflow-hidden bg-white border border-[#F3CDDB] hover:border-[#C2185B] rounded-2xl p-5 flex flex-col justify-between gap-4 transition-all hover:-translate-y-0.5 hover:shadow-md hover:shadow-[#C2185B]/10"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-3">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#FFF9E6] border border-[#F0D78C] text-[11px] font-bold text-[#634400] tabular-nums">
-                        <Sparkles className="w-3 h-3 text-[#B45309]" />
-                        <span>Surprise #{String(index + 1).padStart(2, '0')}</span>
-                      </span>
-                      <Gift className="w-4 h-4 text-[#C2185B] group-hover:scale-110 transition-transform" />
-                    </div>
-
-                    <span className="font-display text-2xl font-bold text-[#C2185B] block mb-1.5">
-                      {lang === 'hi' ? tier.shortLabelHi : tier.shortLabel}
-                    </span>
-                    <p className="text-xs sm:text-sm font-medium text-[#5C4650] leading-snug">
-                      {teaser}
-                    </p>
-                  </div>
-
-                  <div className="pt-3 border-t border-dashed border-[#F3CDDB] flex items-center justify-between text-xs font-semibold text-[#C2185B]">
-                    <span>Tap to Try Your Luck</span>
-                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-
-          <div className="mt-7 flex flex-wrap items-center justify-between gap-4 bg-white border border-[#F3CDDB] rounded-2xl p-5">
-            <div>
-              <p className="text-sm font-bold text-[#1F1419]">
-                Curious which reward is waiting for you?
-              </p>
-              <p className="text-xs text-[#5C4650] mt-0.5">
-                Get your personal pre-assigned scratch card in seconds — no waiting, instant reveal!
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2.5">
               <Link
-                to={ROUTES.PRIME_MEMBERSHIP}
-                className="min-h-[42px] px-5 rounded-xl bg-[#C2185B] hover:bg-[#A01149] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors"
+                to={ROUTES.REGISTER}
+                className="group relative sm:col-span-2 rounded-2xl overflow-hidden border border-[#F3CDDB] bg-[#1F1419] aspect-[16/9] block"
               >
-                <Sparkles className="w-4 h-4" />
-                <span>Unlock My Scratch Card</span>
+                <img
+                  src={primeProgramHeroImg}
+                  alt="Smiling boutique stylist handing a rose-and-gold gift box featuring the Pari Collection fairy logo inside the sunlit showroom"
+                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                  referrerPolicy="no-referrer"
+                />
+                <div
+                  className="absolute inset-0 bg-gradient-to-t from-[#1F1419]/85 via-[#1F1419]/30 to-transparent"
+                  aria-hidden="true"
+                />
+                <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5 text-white">
+                  <p className="text-[11px] font-semibold tracking-[0.14em] uppercase text-[#FFD54F] mb-1">
+                    {lang === 'hi' ? '01 · मुफ्त पंजीकरण' : '01 · Free Enrollment'}
+                  </p>
+                  <h2 className="font-display text-lg sm:text-xl font-bold leading-snug">
+                    {lang === 'hi'
+                      ? 'परी कलेक्शन प्राइम मेंबरशिप से जुड़ें'
+                      : 'Join Pari Collection Prime Membership'}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-white/85 mt-1 max-w-[46ch]">
+                    {lang === 'hi'
+                      ? 'सिर्फ व्हाट्सएप नंबर से जुड़ें और अपना स्थायी PARI मेंबर आईडी पाएं।'
+                      : 'Register once with your WhatsApp number for a permanent PARI Member ID & in-store perks.'}
+                  </p>
+                </div>
               </Link>
+
               <Link
                 to={ROUTES.OFFERS}
-                className="min-h-[42px] px-4 rounded-xl border border-[#F0D78C] bg-[#FFF9E6] hover:bg-[#FDF0C8] text-[#634400] text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors"
+                className="group relative rounded-xl overflow-hidden border border-[#1F1419]/10 bg-[#1F1419] aspect-[4/3] block"
               >
-                <span>Scratch Sample Card</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <img
+                  src={primeMemberCollectionImg}
+                  alt="Curated blush Banarasi silk saree, embroidered kurta, and gold jhumkas for Prime Members"
+                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                  referrerPolicy="no-referrer"
+                />
+                <div
+                  className="absolute inset-0 bg-gradient-to-t from-[#1F1419]/85 via-[#1F1419]/35 to-transparent"
+                  aria-hidden="true"
+                />
+                <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4 text-white">
+                  <p className="text-[11px] font-semibold tracking-[0.12em] uppercase text-[#FFD54F] mb-0.5">
+                    {lang === 'hi' ? '02 · खास ऑफर' : '02 · Exclusive Offers'}
+                  </p>
+                  <h3 className="font-display text-base font-bold leading-tight">
+                    {lang === 'hi' ? 'फेस्टिव मेंबर छूट' : 'Festive Member Discounts'}
+                  </h3>
+                  <p className="text-xs text-white/85 mt-0.5">
+                    {lang === 'hi'
+                      ? 'साड़ी, कुर्ती और सूट पर पहले पाएं ऑफर।'
+                      : 'Early access to saree, kurti & suit deals.'}
+                  </p>
+                </div>
               </Link>
+
+              <button
+                type="button"
+                onClick={() => setGuestScratchOpen(true)}
+                className="group relative rounded-xl overflow-hidden border border-[#F0D78C] bg-[#1F1419] aspect-[4/3] block text-left cursor-pointer"
+              >
+                <img
+                  src={primeScratchEnvelopeImg}
+                  alt="Wax-sealed blush envelope, brushed-silver scratch foil card, and gold coin"
+                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                  referrerPolicy="no-referrer"
+                />
+                <div
+                  className="absolute inset-0 bg-gradient-to-t from-[#1F1419]/85 via-[#1F1419]/35 to-transparent"
+                  aria-hidden="true"
+                />
+                <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4 text-white">
+                  <p className="text-[11px] font-semibold tracking-[0.12em] uppercase text-[#FFD54F] mb-0.5">
+                    {lang === 'hi' ? '03 · तुरंत इनाम' : '03 · Instant Rewards'}
+                  </p>
+                  <h3 className="font-display text-base font-bold leading-tight">
+                    {lang === 'hi' ? 'लकी स्क्रैच कार्ड' : 'Lucky Scratch Cards'}
+                  </h3>
+                  <p className="text-xs text-white/85 mt-0.5">
+                    {lang === 'hi'
+                      ? '₹150 तक की छूट या सरप्राइज स्टोर गिफ्ट।'
+                      : 'Save up to ₹150 OFF or win store gifts.'}
+                  </p>
+                </div>
+              </button>
             </div>
           </div>
         </div>
       </section>
+
+      <MysteryRewardsSection config={config} lang={lang} />
 
       {/* 3-Step Store Visit Guide */}
       <section className="py-12 md:py-16 bg-white">
@@ -230,6 +252,13 @@ export function HomePage({ config, lang }: HomePageProps) {
           </div>
         </div>
       </section>
+
+      <GuestScratchModal
+        open={guestScratchOpen}
+        onClose={() => setGuestScratchOpen(false)}
+        config={config}
+        lang={lang}
+      />
     </div>
   );
 }

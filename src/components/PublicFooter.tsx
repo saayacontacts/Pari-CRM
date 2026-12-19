@@ -13,7 +13,7 @@ import {
   Phone,
   QrCode,
   ShieldCheck,
-  Sparkles,
+  Ticket,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '../routes.ts';
@@ -184,7 +184,7 @@ export function PublicFooter({ config }: PublicFooterProps) {
                 </p>
                 <div className="pt-1 flex flex-wrap gap-2.5">
                   <Link
-                    to={ROUTES.PRIME_MEMBERSHIP}
+                    to={ROUTES.REGISTER}
                     className="min-h-[42px] px-5 rounded-xl bg-[#C2185B] hover:bg-[#A01149] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors"
                   >
                     <Crown className="w-4 h-4" />
@@ -223,7 +223,7 @@ export function PublicFooter({ config }: PublicFooterProps) {
 
                 <div className={`rounded-xl border p-4 space-y-1.5 ${theme.divider}`}>
                   <div className="flex items-center gap-2">
-                    <Sparkles className={`w-4 h-4 shrink-0 ${theme.accentIcon}`} />
+                    <Ticket className={`w-4 h-4 shrink-0 ${theme.accentIcon}`} />
                     <h3 className={`text-sm font-bold ${theme.heading}`}>Coupons, Rewards &amp; History</h3>
                   </div>
                   <p className={`text-xs leading-relaxed ${theme.body}`}>
@@ -261,7 +261,7 @@ export function PublicFooter({ config }: PublicFooterProps) {
 
             <p className={`text-xs sm:text-sm leading-relaxed ${theme.body}`}>{description}</p>
 
-            {(facebookUrl || instagramUrl || whatsappUrl || youtubeUrl) && (
+            {(facebookUrl || instagramUrl || youtubeUrl) && (
               <div className="flex flex-wrap items-center gap-2.5 pt-1">
                 {facebookUrl && (
                   <a
@@ -289,17 +289,6 @@ export function PublicFooter({ config }: PublicFooterProps) {
                       <circle cx="12" cy="12" r="4" />
                       <circle cx="17.5" cy="6.5" r="1" className="fill-current stroke-none" />
                     </svg>
-                  </a>
-                )}
-                {whatsappUrl && (
-                  <a
-                    href={whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Pari Collection WhatsApp"
-                    className={`w-10 h-10 rounded-xl border flex items-center justify-center transition-all hover:-translate-y-0.5 ${theme.waBtn}`}
-                  >
-                    <MessageCircle className="w-4 h-4" />
                   </a>
                 )}
                 {youtubeUrl && (

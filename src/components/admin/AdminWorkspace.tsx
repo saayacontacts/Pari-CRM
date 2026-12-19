@@ -23,7 +23,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
   TicketCheck,
   Users,
   X,
@@ -1145,7 +1144,7 @@ export function AdminWorkspace({ section, actor, role, onLogout }: AdminWorkspac
                 to={ROUTES.ADMIN_SCRATCH_CARDS_GENERATE}
                 className="min-h-[38px] px-3.5 rounded-lg bg-[#FFF9E6] border border-[#F0D78C] text-xs font-semibold text-[#634400] inline-flex items-center gap-1.5"
               >
-                <Sparkles className="w-3.5 h-3.5" /> Generate Cards
+                <TicketCheck className="w-3.5 h-3.5" /> Generate Cards
               </Link>
             </div>
           </div>

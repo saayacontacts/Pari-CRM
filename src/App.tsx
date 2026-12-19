@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Gift, Home, QrCode, ShieldCheck, UserCircle2 } from 'lucide-react';
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { api, getAuthToken, getCustomerToken, setCustomerToken } from './api.ts';
+import { api, getAuthToken, getCustomerToken, getStoredCustomerToken, setCustomerToken } from './api.ts';
 import { AdminAuthGate } from './components/admin/AdminAuthGate.tsx';
 import { AdminWorkspace, type AdminPageSection } from './components/admin/AdminWorkspace.tsx';
 import { Breadcrumbs } from './components/Breadcrumbs.tsx';
 import { CashierPortal, type CashierSection } from './components/cashier/CashierPortal.tsx';
 import { HomePage } from './components/HomePage.tsx';
 import { InfoPages } from './components/InfoPages.tsx';
+import { MysteryRewardsSection } from './components/MysteryRewardsSection.tsx';
 import { NotFoundPage } from './components/NotFoundPage.tsx';
 import { PageMeta } from './components/PageMeta.tsx';
 import { CustomerAuthView } from './components/portal/CustomerAuthView.tsx';
@@ -69,7 +70,7 @@ function ScratchRouteWrapper({
       <ScratchCardPage
         lang={lang}
         cardCode={resolvedCode}
-        onGoRegister={() => navigate(ROUTES.PRIME_MEMBERSHIP)}
+        onGoRegister={() => navigate(ROUTES.REGISTER)}
       />
     </>
   );
@@ -135,6 +136,11 @@ export default function App() {
   const [adminRole, setAdminRole] = useState<StaffRole>('admin');
   const [customerProfile, setCustomerProfile] = useState<CustomerProfile | null>(null);
   const [oauthResolving, setOauthResolving] = useState(false);
+  const [sessionRestoring, setSessionRestoring] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    if (window.location.hash.includes('access_token=')) return false;
+    return Boolean(getStoredCustomerToken());
+  });
   const [portalAuthError, setPortalAuthError] = useState<string | null>(null);
 
   const loadPublicConfig = useCallback(() => {
@@ -168,7 +174,7 @@ export default function App() {
     if (!routeParam) return;
 
     const legacyMap: Record<string, string> = {
-      register: ROUTES.PRIME_MEMBERSHIP,
+      register: ROUTES.REGISTER,
       scratch: ROUTES.OFFERS,
       portal: ROUTES.ACCOUNT,
       admin: ROUTES.ADMIN_DASHBOARD,
@@ -227,6 +233,38 @@ export default function App() {
       });
   }, [navigate]);
 
+  // Restore remembered customer session from localStorage if valid on the server
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (window.location.hash.includes('access_token=')) {
+      setSessionRestoring(false);
+      return;
+    }
+    const savedToken = getStoredCustomerToken();
+    if (!savedToken) {
+      setSessionRestoring(false);
+      return;
+    }
+    let active = true;
+    api
+      .resolveCustomerOAuthSession(savedToken)
+      .then((res) => {
+        if (!active) return;
+        setCustomerToken(savedToken, true);
+        setCustomerProfile(res.profile);
+      })
+      .catch(() => {
+        if (!active) return;
+        setCustomerToken(null);
+      })
+      .finally(() => {
+        if (active) setSessionRestoring(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const isCustomerSignedIn = Boolean(customerProfile && getCustomerToken());
   const isStaffSignedIn = Boolean(adminActor && getAuthToken());
   const isAdminSignedIn = isStaffSignedIn && adminRole !== 'cashier';
@@ -237,11 +275,12 @@ export default function App() {
     isReturning: boolean;
     token?: string;
     profile?: CustomerProfile;
+    rememberMe?: boolean;
   }) {
     setRegistrationResult(result);
     setActiveCardCode(result.coupon.code);
     if (result.token && result.profile) {
-      setCustomerToken(result.token);
+      setCustomerToken(result.token, Boolean(result.rememberMe));
       setCustomerProfile(result.profile);
       navigate(ROUTES.ACCOUNT, { replace: true });
       return;
@@ -250,6 +289,14 @@ export default function App() {
   }
 
   function renderCustomerPortalRoute(tab: PortalTab): ReactNode {
+    if (sessionRestoring) {
+      return (
+        <div className="min-h-[50vh] flex flex-col items-center justify-center gap-3 px-4 py-12">
+          <div className="w-8 h-8 border-2 border-[#C2185B] border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm font-medium text-[#5C4650]">Restoring your account session...</p>
+        </div>
+      );
+    }
     if (!isCustomerSignedIn || !customerProfile) {
       return <Navigate to={ROUTES.LOGIN} state={{ from: location }} replace />;
     }
@@ -258,6 +305,7 @@ export default function App() {
         initialProfile={customerProfile}
         activeTab={tab}
         onLogout={() => {
+          setCustomerToken(null);
           setCustomerProfile(null);
           navigate(ROUTES.LOGIN);
         }}
@@ -347,8 +395,9 @@ export default function App() {
                 <ScratchCardPage
                   lang={lang}
                   cardCode={activeCardCode}
-                  onGoRegister={() => navigate(ROUTES.PRIME_MEMBERSHIP)}
+                  onGoRegister={() => navigate(ROUTES.REGISTER)}
                 />
+                <MysteryRewardsSection config={publicConfig} lang={lang} />
               </>
             }
           />
@@ -426,6 +475,7 @@ export default function App() {
                   <RegisterPage
                     lang={lang}
                     onRegistered={handleRegistered}
+                    onGoRegister={() => navigate(ROUTES.REGISTER)}
                     onGoLogin={() => navigate(ROUTES.LOGIN)}
                     hideForm
                   />
@@ -453,7 +503,7 @@ export default function App() {
                   />
                 </>
               ) : (
-                <Navigate to={ROUTES.PRIME_MEMBERSHIP} replace />
+                <Navigate to={ROUTES.REGISTER} replace />
               )
             }
           />
@@ -683,7 +733,7 @@ export default function App() {
             }
           >
             <Home className="w-4 h-4" />
-            <span>Store</span>
+            <span>Home</span>
           </NavLink>
           <NavLink
             to={ROUTES.PRIME_MEMBERSHIP}

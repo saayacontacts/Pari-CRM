@@ -164,7 +164,7 @@ export function PublicHeader({ lang, isCustomerLoggedIn = false }: PublicHeaderP
             onClick={() => setMobileOpen(false)}
             className="block py-2 px-3 rounded-lg text-sm font-semibold text-[#1F1419] hover:bg-[#FFF3F7] hover:text-[#C2185B]"
           >
-            Home ({t.navBoutique})
+            Home
           </Link>
 
           <Link

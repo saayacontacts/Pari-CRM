@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Copy, Download, Eye, Gift, QrCode, Sparkles, X } from 'lucide-react';
+import { Check, Copy, Download, Eye, Gift, QrCode, X } from 'lucide-react';
 import type { ScratchCard } from '../../types.ts';
 import { downloadScratchCardQrPng, generateScratchQrDataUrl } from '../../utils/scratchQrExport.ts';
 
@@ -177,7 +177,7 @@ export function ScratchCardModal({
       <div className="bg-white w-full max-w-md rounded-2xl border border-[#F0D78C] shadow-xl overflow-hidden max-h-[92vh] overflow-y-auto">
         <div className="px-5 py-4 border-b border-[#1F1419]/10 flex items-center justify-between bg-[#FFFDF8]">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#C2185B]" />
+            <Gift className="w-4 h-4 text-[#C2185B]" />
             <h3 className="font-display text-lg font-bold text-[#1F1419]">Store Scratch Card</h3>
           </div>
           <button

@@ -19,7 +19,8 @@ import type {
   StoreSettings,
 } from './types.ts';
 
-// Keep admin & customer session tokens strictly in memory (never in localStorage/sessionStorage)
+// Keep admin tokens strictly in memory; customer token stays in memory unless the user opts into "Remember me"
+const CUSTOMER_SESSION_STORAGE_KEY = 'pari_customer_session_token';
 let inMemoryToken: string | null = null;
 let inMemoryCustomerToken: string | null = null;
 
@@ -31,12 +32,34 @@ export function getAuthToken(): string | null {
   return inMemoryToken;
 }
 
-export function setCustomerToken(token: string | null): void {
+export function setCustomerToken(token: string | null, rememberMe?: boolean): void {
   inMemoryCustomerToken = token;
+  if (typeof window === 'undefined') return;
+  try {
+    if (!token) {
+      window.localStorage.removeItem(CUSTOMER_SESSION_STORAGE_KEY);
+    } else if (rememberMe === true) {
+      window.localStorage.setItem(CUSTOMER_SESSION_STORAGE_KEY, token);
+    } else if (rememberMe === false) {
+      window.localStorage.removeItem(CUSTOMER_SESSION_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors in restricted iframes/private browsing
+  }
 }
 
 export function getCustomerToken(): string | null {
   return inMemoryCustomerToken;
+}
+
+export function getStoredCustomerToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const saved = window.localStorage.getItem(CUSTOMER_SESSION_STORAGE_KEY);
+    return saved && saved.trim() ? saved.trim() : null;
+  } catch {
+    return null;
+  }
 }
 
 async function requestJson<T>(url: string, options: RequestInit = {}, tokenOverride?: string | null): Promise<T> {

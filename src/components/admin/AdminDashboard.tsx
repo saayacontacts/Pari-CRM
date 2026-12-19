@@ -13,7 +13,6 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   TicketCheck,
   X,
 } from 'lucide-react';
@@ -1348,7 +1347,7 @@ export function AdminDashboard({ actor, role, onLogout, onOpenScratchCard, onOpe
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-lg font-bold text-[#1F1419] flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-[#C2185B]" />
+                    <TicketCheck className="w-4 h-4 text-[#C2185B]" />
                     <span>03. Scratch Card Management ({filteredScratchCards.length})</span>
                   </h2>
                   <p className="text-xs text-[#5C4650] mt-0.5">

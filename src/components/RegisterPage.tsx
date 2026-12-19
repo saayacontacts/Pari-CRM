@@ -13,8 +13,10 @@ interface RegisterPageProps {
     isReturning: boolean;
     token?: string;
     profile?: import('../types.ts').CustomerProfile;
+    rememberMe?: boolean;
   }) => void;
   onGoLogin?: () => void;
+  onGoRegister?: () => void;
   hideForm?: boolean;
 }
 
@@ -25,7 +27,7 @@ const GENDERS = [
   'Prefer not to say',
 ];
 
-export function RegisterPage({ lang, onRegistered, onGoLogin, hideForm = false }: RegisterPageProps) {
+export function RegisterPage({ lang, onRegistered, onGoLogin, onGoRegister, hideForm = false }: RegisterPageProps) {
   const t = getCopy(lang);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -36,6 +38,7 @@ export function RegisterPage({ lang, onRegistered, onGoLogin, hideForm = false }
   const [showPassword, setShowPassword] = useState(false);
   const [whatsappOptIn, setWhatsappOptIn] = useState(true);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [showPrivacyNote, setShowPrivacyNote] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -76,7 +79,7 @@ export function RegisterPage({ lang, onRegistered, onGoLogin, hideForm = false }
         privacyAccepted,
         registrationSource: 'website_registration',
       });
-      onRegistered(result);
+      onRegistered({ ...result, rememberMe });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Registration failed. Please try again.');
     } finally {
@@ -84,25 +87,109 @@ export function RegisterPage({ lang, onRegistered, onGoLogin, hideForm = false }
     }
   }
 
+  if (hideForm) {
+    return (
+      <section className="py-10 md:py-16 bg-gradient-to-b from-[#FFFCFA] to-[#FFF6F9]/60 border-b border-[#1F1419]/8">
+        <div className="max-w-6xl mx-auto px-4 md:px-7">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+            {/* Left Copy & Actions */}
+            <div className="lg:col-span-6 flex flex-col justify-center">
+              <p className="text-xs font-semibold tracking-[0.12em] uppercase text-[#C2185B] mb-2.5">
+                Pari Collection · {t.offlineOnlyLabel}
+              </p>
+              <h1 className="font-display text-3xl md:text-4xl lg:text-[2.75rem] font-bold text-[#1F1419] leading-[1.14] text-balance mb-4">
+                {t.registerTitle}
+              </h1>
+              <p className="text-sm md:text-base text-[#5C4650] max-w-[48ch] leading-relaxed mb-6">
+                {t.registerSubtitle}
+              </p>
+
+              <ul className="divide-y divide-[#1F1419]/8 border-y border-[#1F1419]/8 mb-7 text-sm text-[#1F1419]">
+                <li className="flex items-start gap-3 py-3">
+                  <CheckCircle2 className="w-4 h-4 text-[#C2185B] shrink-0 mt-0.5" />
+                  <span>Instant pre-assigned Lucky Shopping Scratch Card</span>
+                </li>
+                <li className="flex items-start gap-3 py-3">
+                  <CheckCircle2 className="w-4 h-4 text-[#C2185B] shrink-0 mt-0.5" />
+                  <span>Up to ₹150 OFF or Special Store Gift at store checkout</span>
+                </li>
+                <li className="flex items-start gap-3 py-3">
+                  <CheckCircle2 className="w-4 h-4 text-[#C2185B] shrink-0 mt-0.5" />
+                  <span>Zero app download or compulsory password required</span>
+                </li>
+              </ul>
+
+              {(onGoRegister || onGoLogin) && (
+                <div className="flex flex-col sm:flex-row gap-3">
+                  {onGoRegister && (
+                    <button
+                      type="button"
+                      onClick={onGoRegister}
+                      className="min-h-[48px] px-6 py-3 rounded-lg bg-[#C2185B] hover:bg-[#A01149] text-white text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+                    >
+                      <span>{lang === 'hi' ? 'नए सदस्य के रूप में पंजीकरण करें' : 'Register as New Member'}</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  )}
+                  {onGoLogin && (
+                    <button
+                      type="button"
+                      onClick={onGoLogin}
+                      className="min-h-[48px] px-6 py-3 rounded-lg border border-[#1F1419]/20 bg-white hover:border-[#C2185B] hover:text-[#C2185B] text-[#1F1419] text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+                    >
+                      <LogIn className="w-4 h-4" />
+                      <span>{lang === 'hi' ? 'सदस्य लॉगिन' : 'Member Login'}</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Right Full-Height Visual Showcase */}
+            <div className="lg:col-span-6 flex">
+              <div className="w-full rounded-2xl overflow-hidden border border-[#F0D78C] bg-[#FFF9E6] aspect-[4/3] lg:aspect-auto lg:min-h-[380px]">
+                <img
+                  src={scratchPromoImg}
+                  alt="Pari Collection gift envelope with champagne gold ribbon"
+                  className="w-full h-full object-cover"
+                  referrerPolicy="no-referrer"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Balanced 3-Step Hairline Strip */}
+          <div className="mt-10 pt-8 border-t border-[#1F1419]/10 grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
+            <div>
+              <p className="text-xs font-semibold text-[#C2185B] tabular-nums mb-1">01.</p>
+              <h2 className="text-sm font-semibold text-[#1F1419] mb-1">{t.step1Title}</h2>
+              <p className="text-sm text-[#5C4650] leading-relaxed">{t.step1Desc}</p>
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-[#C2185B] tabular-nums mb-1">02.</p>
+              <h2 className="text-sm font-semibold text-[#1F1419] mb-1">{t.step2Title}</h2>
+              <p className="text-sm text-[#5C4650] leading-relaxed">{t.step2Desc}</p>
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-[#C2185B] tabular-nums mb-1">03.</p>
+              <h2 className="text-sm font-semibold text-[#1F1419] mb-1">{t.step3Title}</h2>
+              <p className="text-sm text-[#5C4650] leading-relaxed">{t.step3Desc}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="py-8 md:py-14 bg-[#FFFCFA]">
       <div className="max-w-6xl mx-auto px-4 md:px-7">
-        <div
-          className={
-            hideForm
-              ? 'max-w-2xl mx-auto'
-              : 'grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch'
-          }
-        >
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
           {/* Left Editorial Store Info */}
-          <div
-            className={`${
-              hideForm ? '' : 'lg:col-span-5 '
-            }flex flex-col justify-between bg-[#FFF3F7] border border-[#F3CDDB] rounded-2xl p-6 md:p-8`}
-          >
+          <div className="lg:col-span-5 p-6 md:p-8 flex flex-col justify-between bg-[#FFF3F7] border border-[#F3CDDB] rounded-2xl">
             <div>
               <p className="text-xs font-semibold text-[#C2185B] mb-2">
-                PARI COLLECTION · {t.offlineOnlyLabel}
+                Pari Collection · {t.offlineOnlyLabel}
               </p>
               <h1 className="font-display text-2xl md:text-3xl font-bold text-[#1F1419] text-balance mb-3">
                 {t.registerTitle}
@@ -332,6 +419,18 @@ export function RegisterPage({ lang, onRegistered, onGoLogin, hideForm = false }
                     </p>
                   )}
                 </div>
+                <label className="flex items-center gap-2.5 px-1 cursor-pointer">
+                  <input
+                    id="reg-remember"
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="w-4 h-4 accent-[#C2185B]"
+                  />
+                  <span className="text-sm text-[#5C4650]">
+                    {lang === 'hi' ? 'इस डिवाइस पर लॉग इन रखें' : 'Keep me signed in on this device'}
+                  </span>
+                </label>
               </div>
 
               <button
