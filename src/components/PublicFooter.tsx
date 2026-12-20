@@ -259,8 +259,6 @@ export function PublicFooter({ config }: PublicFooterProps) {
               </div>
             </div>
 
-            <p className={`text-xs sm:text-sm leading-relaxed ${theme.body}`}>{description}</p>
-
             {(facebookUrl || instagramUrl || youtubeUrl) && (
               <div className="flex flex-wrap items-center gap-2.5 pt-1">
                 {facebookUrl && (
