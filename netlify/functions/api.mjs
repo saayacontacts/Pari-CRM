@@ -2336,7 +2336,7 @@ export async function handler(event) {
         }
         const nowIso = new Date().toISOString();
         const patchedCoupons = await patchCouponSafe(
-          `code=eq.${encodeURIComponent(normalized)}&redeemed=eq.false`,
+          `coupons?code=eq.${encodeURIComponent(normalized)}&redeemed=eq.false`,
           {
             redeemed: true,
             scratched: true,
