@@ -1927,24 +1927,184 @@ export async function handler(event) {
       });
     }
 
+    const ROTATING_OFFERS = {
+      'PARI-BIG1499': { rewardId: 'off50', shortLabel: '₹50 OFF', rewardTitle: 'Flat ₹50 Off on ₹1,499+ Festive Shopping', minSpend: 1499, discountType: 'flat', maxDiscount: 0 },
+      'PARI-BIG1999': { rewardId: 'off50', shortLabel: '₹75 OFF', rewardTitle: 'Flat ₹75 Off on ₹1,999+ Ethnic Collection', minSpend: 1999, discountType: 'flat', maxDiscount: 0 },
+      'PARI-BIG2499': { rewardId: 'off100', shortLabel: '₹100 OFF', rewardTitle: 'Flat ₹100 Off on ₹2,499+ Kurti & Suit Bill', minSpend: 2499, discountType: 'flat', maxDiscount: 0 },
+      'PARI-BIG2999': { rewardId: 'off100', shortLabel: '₹125 OFF', rewardTitle: 'Flat ₹125 Off on ₹2,999+ Boutique Shopping', minSpend: 2999, discountType: 'flat', maxDiscount: 0 },
+      'PARI-BIG3499': { rewardId: 'off150', shortLabel: '₹150 OFF', rewardTitle: 'Flat ₹150 Off on ₹3,499+ Saree & Festive Wear', minSpend: 3499, discountType: 'flat', maxDiscount: 0 },
+      'PARI-BIG3999': { rewardId: 'off150', shortLabel: '₹175 OFF', rewardTitle: 'Flat ₹175 Off on ₹3,999+ Celebration Bill', minSpend: 3999, discountType: 'flat', maxDiscount: 0 },
+      'PARI-BIG4999': { rewardId: 'off150', shortLabel: '₹200 OFF', rewardTitle: 'Flat ₹200 Off on ₹4,999+ Bridal & Silk Bill', minSpend: 4999, discountType: 'flat', maxDiscount: 0 },
+      'PARI-BIG5999': { rewardId: 'pct5', shortLabel: '3% OFF', rewardTitle: '3% Extra Off on ₹5,999+ Grand Saree Shopping', minSpend: 5999, discountType: 'percent', maxDiscount: 250 },
+      'PARI-BIG6999': { rewardId: 'off150', shortLabel: '₹250 OFF', rewardTitle: 'Flat ₹250 Off on ₹6,999+ Family Shopping Bill', minSpend: 6999, discountType: 'flat', maxDiscount: 0 },
+      'PARI-BIG9999': { rewardId: 'pct5', shortLabel: '5% OFF', rewardTitle: '5% Extra Off on ₹9,999+ Royal Wedding Bill', minSpend: 9999, discountType: 'percent', maxDiscount: 500 },
+    };
+
+    const maskCustomerPhone = (phone) => {
+      const p = String(phone || '');
+      if (p.length >= 4) return '*'.repeat(Math.max(p.length - 4, 2)) + p.slice(-4);
+      return '******';
+    };
+
+    const buildRedemptionTxnId = () => {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      }).formatToParts(new Date());
+      const get = (t) => parts.find((x) => x.type === t)?.value || '00';
+      const rand = crypto.randomBytes(3).toString('hex').toUpperCase();
+      return `TXN-${get('year')}${get('month')}${get('day')}-${get('hour')}${get('minute')}${get('second')}-${rand}`;
+    };
+
+    const mapCouponAsScratchCard = (cp) => {
+      const today = todayISO(0);
+      const expired = cp.expiry_date < today;
+      return {
+        id: cp.code,
+        customerId: cp.customer_id,
+        customerName: cp.customer_name,
+        scratchCardCode: cp.code,
+        qrToken: cp.code,
+        rewardId: cp.reward_id,
+        rewardType: cp.discount_type || 'flat',
+        rewardValue: cp.short_label,
+        rewardTitle: cp.reward_title,
+        minPurchase: cp.min_spend,
+        maxDiscount: cp.maximum_discount || 0,
+        status: cp.redeemed ? 'Redeemed' : expired ? 'Expired' : cp.scratched ? 'Scratched' : 'Available',
+        issuedAt: cp.issued_at,
+        expiryDate: cp.expiry_date,
+        scratchedAt: cp.scratched_at,
+        redeemedAt: cp.redeemed_at,
+        redeemedBy: cp.redeemed_by,
+      };
+    };
+
+    const buildPromoScratchCard = (normalized, promo) => ({
+      id: normalized,
+      customerId: 'OFFER-POOL',
+      customerName: 'Pari Collection Shopper',
+      scratchCardCode: normalized,
+      qrToken: normalized,
+      rewardId: promo.rewardId,
+      rewardType: promo.discountType,
+      rewardValue: promo.shortLabel,
+      rewardTitle: promo.rewardTitle,
+      minPurchase: promo.minSpend,
+      maxDiscount: promo.maxDiscount,
+      status: 'Scratched',
+      issuedAt: todayISO(0),
+      expiryDate: todayISO(30),
+      scratchedAt: new Date().toISOString(),
+      redeemedAt: null,
+      campaignId: 'BIG-SALE-ROTATING-10',
+    });
+
+    const findScratchCardRow = async (rawCode) => {
+      const byToken = await sbRequestSafe(
+        `scratch_cards?qr_token=eq.${encodeURIComponent(rawCode)}&limit=1`,
+        []
+      );
+      if (byToken[0]) return byToken[0];
+      const byCode = await sbRequestSafe(
+        `scratch_cards?scratch_card_code=eq.${encodeURIComponent(rawCode.toUpperCase())}&limit=1`,
+        []
+      );
+      return byCode[0] || null;
+    };
+
+    const verifyScratchCardViaTables = async (rawCode) => {
+      const sc = await findScratchCardRow(rawCode);
+      if (!sc) return null;
+      const [custRows, redRows] = await Promise.all([
+        sbRequestSafe(`customers?id=eq.${encodeURIComponent(sc.customer_id)}&limit=1`, []),
+        sbRequestSafe(`scratch_redemptions?scratch_card_id=eq.${encodeURIComponent(sc.id)}&limit=1`, []),
+      ]);
+      const cust = custRows[0] || null;
+      const red = redRows[0] || null;
+      const customer = cust
+        ? { id: cust.id, name: cust.name, phone: maskCustomerPhone(cust.phone) }
+        : { id: sc.customer_id, name: 'Valued Member', phone: '******' };
+      const today = todayISO(0);
+      if (sc.status === 'Redeemed' || red) {
+        return {
+          status: 'ALREADY_REDEEMED',
+          message: 'ALREADY REDEEMED: This card was previously used.',
+          card: mapScratchCard(sc, customer.name),
+          customer,
+          redemption: red ? mapRedemption(red, customer.name) : null,
+        };
+      }
+      if (sc.status === 'Expired' || (sc.expiry_date && sc.expiry_date < today)) {
+        return {
+          status: 'EXPIRED',
+          message: 'EXPIRED CARD: Redemption period has ended.',
+          card: mapScratchCard({ ...sc, status: 'Expired' }, customer.name),
+          customer,
+          redemption: null,
+        };
+      }
+      return {
+        status: 'VALID',
+        message: 'VALID SCRATCH CARD',
+        card: mapScratchCard(sc, customer.name),
+        customer,
+        redemption: null,
+      };
+    };
+
+    const patchScratchCardSafe = async (filterQuery, patch) => {
+      try {
+        return await sbRequest(`scratch_cards?${filterQuery}`, {
+          method: 'PATCH',
+          prefer: 'return=representation',
+          body: patch,
+        });
+      } catch (err) {
+        if (!isSchemaCacheMissingError(err)) throw err;
+        const stripped = stripKeys(patch, ['redemption_transaction_id']);
+        return sbRequest(`scratch_cards?${filterQuery}`, {
+          method: 'PATCH',
+          prefer: 'return=representation',
+          body: stripped,
+        });
+      }
+    };
+
     if (route === '/admin/scratch-cards/verify' && method === 'POST') {
       const codeOrToken = String(body.token || body.code || '').trim();
       if (!codeOrToken) {
         return jsonResponse(200, { status: 'INVALID', message: 'INVALID CARD: Unknown or tampered card.', card: null, customer: null, redemption: null });
       }
-      const raw = await sbRequest('rpc/rpc_verify_scratch_card', {
-        method: 'POST',
-        body: { p_code: codeOrToken },
-      });
-      if (raw.status !== 'INVALID') {
-        const custName = raw.customer?.name;
-        return jsonResponse(200, {
-          status: raw.status,
-          message: raw.message,
-          card: raw.card ? mapScratchCard(raw.card, custName) : null,
-          customer: raw.customer || null,
-          redemption: raw.redemption ? mapRedemption(raw.redemption, custName) : null,
+      let rpcResult = null;
+      try {
+        const raw = await sbRequest('rpc/rpc_verify_scratch_card', {
+          method: 'POST',
+          body: { p_code: codeOrToken },
         });
+        if (raw && raw.status !== 'INVALID') {
+          const custName = raw.customer?.name;
+          return jsonResponse(200, {
+            status: raw.status,
+            message: raw.message,
+            card: raw.card ? mapScratchCard(raw.card, custName) : null,
+            customer: raw.customer || null,
+            redemption: raw.redemption ? mapRedemption(raw.redemption, custName) : null,
+          });
+        }
+        rpcResult = raw;
+      } catch (err) {
+        if (!isSchemaCacheMissingError(err)) throw err;
+        const tableVerified = await verifyScratchCardViaTables(codeOrToken);
+        if (tableVerified) {
+          return jsonResponse(200, tableVerified);
+        }
       }
 
       const normalized = codeOrToken.toUpperCase();
@@ -1954,28 +2114,10 @@ export async function handler(event) {
       );
       if (couponRows[0]) {
         const cp = couponRows[0];
-        const today = new Date().toISOString().slice(0, 10);
+        const today = todayISO(0);
         const expired = cp.expiry_date < today;
-        const card = {
-          id: cp.code,
-          customerId: cp.customer_id,
-          customerName: cp.customer_name,
-          scratchCardCode: cp.code,
-          qrToken: cp.code,
-          rewardId: cp.reward_id,
-          rewardType: cp.discount_type || 'flat',
-          rewardValue: cp.short_label,
-          rewardTitle: cp.reward_title,
-          minPurchase: cp.min_spend,
-          maxDiscount: cp.maximum_discount || 0,
-          status: cp.redeemed ? 'Redeemed' : expired ? 'Expired' : cp.scratched ? 'Scratched' : 'Available',
-          issuedAt: cp.issued_at,
-          expiryDate: cp.expiry_date,
-          scratchedAt: cp.scratched_at,
-          redeemedAt: cp.redeemed_at,
-          redeemedBy: cp.redeemed_by,
-        };
-        const customer = { id: cp.customer_id, name: cp.customer_name, phone: cp.customer_phone || '******' };
+        const card = mapCouponAsScratchCard(cp);
+        const customer = { id: cp.customer_id, name: cp.customer_name, phone: maskCustomerPhone(cp.customer_phone) };
         if (cp.redeemed) {
           return jsonResponse(200, { status: 'ALREADY_REDEEMED', message: 'ALREADY REDEEMED: This card was previously used.', card, customer, redemption: null });
         }
@@ -1985,52 +2127,20 @@ export async function handler(event) {
         return jsonResponse(200, { status: 'VALID', message: 'VALID SCRATCH CARD', card, customer, redemption: null });
       }
 
-      const ROTATING_OFFERS = {
-        'PARI-BIG1499': { rewardId: 'off50', shortLabel: '₹50 OFF', rewardTitle: 'Flat ₹50 Off on ₹1,499+ Festive Shopping', minSpend: 1499, discountType: 'flat', maxDiscount: 0 },
-        'PARI-BIG1999': { rewardId: 'off50', shortLabel: '₹75 OFF', rewardTitle: 'Flat ₹75 Off on ₹1,999+ Ethnic Collection', minSpend: 1999, discountType: 'flat', maxDiscount: 0 },
-        'PARI-BIG2499': { rewardId: 'off100', shortLabel: '₹100 OFF', rewardTitle: 'Flat ₹100 Off on ₹2,499+ Kurti & Suit Bill', minSpend: 2499, discountType: 'flat', maxDiscount: 0 },
-        'PARI-BIG2999': { rewardId: 'off100', shortLabel: '₹125 OFF', rewardTitle: 'Flat ₹125 Off on ₹2,999+ Boutique Shopping', minSpend: 2999, discountType: 'flat', maxDiscount: 0 },
-        'PARI-BIG3499': { rewardId: 'off150', shortLabel: '₹150 OFF', rewardTitle: 'Flat ₹150 Off on ₹3,499+ Saree & Festive Wear', minSpend: 3499, discountType: 'flat', maxDiscount: 0 },
-        'PARI-BIG3999': { rewardId: 'off150', shortLabel: '₹175 OFF', rewardTitle: 'Flat ₹175 Off on ₹3,999+ Celebration Bill', minSpend: 3999, discountType: 'flat', maxDiscount: 0 },
-        'PARI-BIG4999': { rewardId: 'off150', shortLabel: '₹200 OFF', rewardTitle: 'Flat ₹200 Off on ₹4,999+ Bridal & Silk Bill', minSpend: 4999, discountType: 'flat', maxDiscount: 0 },
-        'PARI-BIG5999': { rewardId: 'pct5', shortLabel: '3% OFF', rewardTitle: '3% Extra Off on ₹5,999+ Grand Saree Shopping', minSpend: 5999, discountType: 'percent', maxDiscount: 250 },
-        'PARI-BIG6999': { rewardId: 'off150', shortLabel: '₹250 OFF', rewardTitle: 'Flat ₹250 Off on ₹6,999+ Family Shopping Bill', minSpend: 6999, discountType: 'flat', maxDiscount: 0 },
-        'PARI-BIG9999': { rewardId: 'pct5', shortLabel: '5% OFF', rewardTitle: '5% Extra Off on ₹9,999+ Royal Wedding Bill', minSpend: 9999, discountType: 'percent', maxDiscount: 500 },
-      };
       const promo = ROTATING_OFFERS[normalized];
       if (promo) {
-        const today = new Date().toISOString().slice(0, 10);
-        const expiry = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
         return jsonResponse(200, {
           status: 'VALID',
           message: 'VALID STORE OFFER QR (Big-Sale Promo — Verify min. bill before applying)',
-          card: {
-            id: normalized,
-            customerId: 'OFFER-POOL',
-            customerName: 'Pari Collection Shopper',
-            scratchCardCode: normalized,
-            qrToken: normalized,
-            rewardId: promo.rewardId,
-            rewardType: promo.discountType,
-            rewardValue: promo.shortLabel,
-            rewardTitle: promo.rewardTitle,
-            minPurchase: promo.minSpend,
-            maxDiscount: promo.maxDiscount,
-            status: 'Scratched',
-            issuedAt: today,
-            expiryDate: expiry,
-            scratchedAt: new Date().toISOString(),
-            redeemedAt: null,
-            campaignId: 'BIG-SALE-ROTATING-10',
-          },
+          card: buildPromoScratchCard(normalized, promo),
           customer: { id: 'OFFER-POOL', name: 'All Store Shoppers', phone: 'Promo Offer' },
           redemption: null,
         });
       }
 
       return jsonResponse(200, {
-        status: raw.status,
-        message: raw.message,
+        status: rpcResult?.status || 'INVALID',
+        message: rpcResult?.message || 'INVALID CARD: Unknown or tampered card.',
         card: null,
         customer: null,
         redemption: null,
@@ -2039,27 +2149,283 @@ export async function handler(event) {
 
     if (route === '/admin/scratch-cards/redeem' && method === 'POST') {
       const codeOrToken = String(body.token || body.code || '').trim();
+      const notes = String(body.notes || '').trim();
       if (!codeOrToken) {
         return jsonResponse(404, { ok: false, status: 'INVALID', message: 'INVALID CARD: Unknown or tampered card.', error: 'INVALID CARD', card: null, customer: null, redemption: null });
       }
-      const raw = await sbRequest('rpc/rpc_redeem_scratch_card', {
-        method: 'POST',
-        body: { p_code: codeOrToken, p_admin_id: session.actor, p_notes: String(body.notes || '').trim(), p_role: session.role },
-      });
-      const custName = raw.customer?.name;
-      const payload = {
-        ok: raw.ok,
-        status: raw.status,
-        message: raw.message,
-        card: raw.card ? mapScratchCard(raw.card, custName) : null,
-        customer: raw.customer || null,
-        redemption: raw.redemption ? mapRedemption(raw.redemption, custName) : null,
-      };
-      if (raw.status === 'UNAUTHORIZED') return jsonResponse(403, { ...payload, error: raw.message });
-      if (raw.status === 'ALREADY_REDEEMED') return jsonResponse(409, { ...payload, error: raw.message });
-      if (raw.status === 'EXPIRED') return jsonResponse(400, { ...payload, error: raw.message });
-      if (raw.status === 'INVALID') return jsonResponse(404, { ...payload, error: raw.message });
-      return jsonResponse(200, payload);
+      if (!['super_admin', 'admin', 'cashier'].includes(session.role)) {
+        const unauthMsg = 'UNAUTHORIZED: Staff member does not have permission.';
+        return jsonResponse(403, { ok: false, status: 'UNAUTHORIZED', message: unauthMsg, error: unauthMsg, card: null, customer: null, redemption: null });
+      }
+
+      let rpcPayload = null;
+      try {
+        const raw = await sbRequest('rpc/rpc_redeem_scratch_card', {
+          method: 'POST',
+          body: { p_code: codeOrToken, p_admin_id: session.actor, p_notes: notes, p_role: session.role },
+        });
+        if (raw && raw.status !== 'INVALID') {
+          const custName = raw.customer?.name;
+          const payload = {
+            ok: raw.ok,
+            status: raw.status,
+            message: raw.message,
+            card: raw.card ? mapScratchCard(raw.card, custName) : null,
+            customer: raw.customer || null,
+            redemption: raw.redemption ? mapRedemption(raw.redemption, custName) : null,
+          };
+          if (raw.status === 'UNAUTHORIZED') return jsonResponse(403, { ...payload, error: raw.message });
+          if (raw.status === 'ALREADY_REDEEMED') return jsonResponse(409, { ...payload, error: raw.message });
+          if (raw.status === 'EXPIRED') return jsonResponse(400, { ...payload, error: raw.message });
+          return jsonResponse(200, payload);
+        }
+        rpcPayload = raw;
+      } catch (err) {
+        if (!isSchemaCacheMissingError(err)) throw err;
+        // Direct-table atomic fallback when rpc_redeem_scratch_card is missing from schema cache
+        const roleRows = await sbRequestSafe(
+          `staff_roles?role=eq.${encodeURIComponent(session.role)}&limit=1`,
+          null
+        );
+        if (Array.isArray(roleRows) && roleRows[0] && roleRows[0].active === false) {
+          const unauthMsg = 'UNAUTHORIZED: This staff role is currently disabled.';
+          return jsonResponse(403, { ok: false, status: 'UNAUTHORIZED', message: unauthMsg, error: unauthMsg, card: null, customer: null, redemption: null });
+        }
+
+        const sc = await findScratchCardRow(codeOrToken);
+        if (sc) {
+          const [custRows, existingRedRows] = await Promise.all([
+            sbRequestSafe(`customers?id=eq.${encodeURIComponent(sc.customer_id)}&limit=1`, []),
+            sbRequestSafe(`scratch_redemptions?scratch_card_id=eq.${encodeURIComponent(sc.id)}&limit=1`, []),
+          ]);
+          const cust = custRows[0] || null;
+          const existingRed = existingRedRows[0] || null;
+          const customer = cust
+            ? { id: cust.id, name: cust.name, phone: maskCustomerPhone(cust.phone) }
+            : { id: sc.customer_id, name: 'Valued Member', phone: '******' };
+
+          if (sc.status === 'Redeemed' || existingRed) {
+            const msg = 'ALREADY REDEEMED: This card was previously used.';
+            return jsonResponse(409, {
+              ok: false,
+              status: 'ALREADY_REDEEMED',
+              message: msg,
+              error: msg,
+              card: mapScratchCard(sc, customer.name),
+              customer,
+              redemption: existingRed ? mapRedemption(existingRed, customer.name) : null,
+            });
+          }
+
+          const today = todayISO(0);
+          if (sc.status === 'Expired' || (sc.expiry_date && sc.expiry_date < today)) {
+            if (sc.status !== 'Expired') {
+              await patchScratchCardSafe(`id=eq.${encodeURIComponent(sc.id)}`, { status: 'Expired' }).catch(() => undefined);
+            }
+            const msg = 'EXPIRED CARD: Redemption period has ended.';
+            return jsonResponse(400, {
+              ok: false,
+              status: 'EXPIRED',
+              message: msg,
+              error: msg,
+              card: mapScratchCard({ ...sc, status: 'Expired' }, customer.name),
+              customer,
+              redemption: null,
+            });
+          }
+
+          const nowIso = new Date().toISOString();
+          const txnId = buildRedemptionTxnId();
+          const patchedRows = await patchScratchCardSafe(
+            `id=eq.${encodeURIComponent(sc.id)}&status=neq.Redeemed`,
+            {
+              status: 'Redeemed',
+              scratched_at: sc.scratched_at || nowIso,
+              redeemed_at: nowIso,
+              redeemed_by: session.actor,
+              redemption_transaction_id: txnId,
+            }
+          );
+          if (!patchedRows || !patchedRows[0]) {
+            const latestRed = await sbRequestSafe(
+              `scratch_redemptions?scratch_card_id=eq.${encodeURIComponent(sc.id)}&limit=1`,
+              []
+            );
+            const msg = 'ALREADY REDEEMED: This card was previously used.';
+            return jsonResponse(409, {
+              ok: false,
+              status: 'ALREADY_REDEEMED',
+              message: msg,
+              error: msg,
+              card: mapScratchCard({ ...sc, status: 'Redeemed' }, customer.name),
+              customer,
+              redemption: latestRed[0] ? mapRedemption(latestRed[0], customer.name) : null,
+            });
+          }
+          const updatedCard = patchedRows[0];
+          const insertedReds = await sbRequestSafe('scratch_redemptions', [], {
+            method: 'POST',
+            prefer: 'return=representation',
+            body: {
+              transaction_id: txnId,
+              scratch_card_id: sc.id,
+              scratch_card_code: sc.scratch_card_code,
+              customer_id: sc.customer_id,
+              redeemed_by_admin_id: session.actor,
+              redeemed_at: nowIso,
+              reward_value: sc.reward_value,
+              notes,
+            },
+          });
+          const redRow = insertedReds[0] || {
+            id: txnId,
+            transaction_id: txnId,
+            scratch_card_id: sc.id,
+            scratch_card_code: sc.scratch_card_code,
+            customer_id: sc.customer_id,
+            redeemed_by_admin_id: session.actor,
+            redeemed_at: nowIso,
+            reward_value: sc.reward_value,
+            notes,
+          };
+          await pushNotification(
+            sc.customer_id,
+            'Reward Earned & Redeemed',
+            `Scratch card ${sc.scratch_card_code} (${sc.reward_value}) redeemed! Transaction ID: ${txnId}`,
+            'reward'
+          );
+          await sbRequestSafe('audit_logs', null, {
+            method: 'POST',
+            body: {
+              id: `LOG-${Date.now()}-${crypto.randomInt(100, 999)}`,
+              actor: session.actor,
+              action: 'SCRATCH_CARD_REDEEMED',
+              target: sc.scratch_card_code,
+              details: `Redeemed ${sc.reward_value} · Transaction ${txnId}`,
+            },
+          }).catch(() => undefined);
+
+          return jsonResponse(200, {
+            ok: true,
+            status: 'REDEEMED',
+            message: 'REDEMPTION SUCCESSFUL',
+            card: mapScratchCard(updatedCard, customer.name),
+            customer,
+            redemption: mapRedemption(redRow, customer.name),
+          });
+        }
+      }
+
+      // Coupon table redemption fallback (for coupon QR codes shown on customer pass/WhatsApp image)
+      const normalized = codeOrToken.toUpperCase();
+      const couponRows = await sbRequestSafe(
+        `coupons?code=eq.${encodeURIComponent(normalized)}&limit=1`,
+        []
+      );
+      if (couponRows[0]) {
+        const cp = couponRows[0];
+        const customer = { id: cp.customer_id, name: cp.customer_name, phone: maskCustomerPhone(cp.customer_phone) };
+        if (cp.redeemed) {
+          const msg = 'ALREADY REDEEMED: This card was previously used.';
+          return jsonResponse(409, { ok: false, status: 'ALREADY_REDEEMED', message: msg, error: msg, card: mapCouponAsScratchCard(cp), customer, redemption: null });
+        }
+        const today = todayISO(0);
+        if (cp.expiry_date < today) {
+          const msg = 'EXPIRED CARD: Redemption period has ended.';
+          return jsonResponse(400, { ok: false, status: 'EXPIRED', message: msg, error: msg, card: mapCouponAsScratchCard(cp), customer, redemption: null });
+        }
+        const nowIso = new Date().toISOString();
+        const patchedCoupons = await patchCouponSafe(
+          `code=eq.${encodeURIComponent(normalized)}&redeemed=eq.false`,
+          {
+            redeemed: true,
+            scratched: true,
+            scratched_at: cp.scratched_at || nowIso,
+            redeemed_at: nowIso,
+            redeemed_by: session.actor,
+            status: 'Redeemed',
+          }
+        );
+        if (!patchedCoupons || !patchedCoupons[0]) {
+          const msg = 'ALREADY REDEEMED: This card was previously used.';
+          return jsonResponse(409, { ok: false, status: 'ALREADY_REDEEMED', message: msg, error: msg, card: mapCouponAsScratchCard({ ...cp, redeemed: true }), customer, redemption: null });
+        }
+        const updatedCp = patchedCoupons[0];
+        const txnId = buildRedemptionTxnId();
+        await pushNotification(
+          cp.customer_id,
+          'Reward Earned & Redeemed',
+          `Coupon ${cp.code} (${cp.short_label}) redeemed! Transaction ID: ${txnId}`,
+          'reward'
+        );
+        await sbRequestSafe('audit_logs', null, {
+          method: 'POST',
+          body: {
+            id: `LOG-${Date.now()}-${crypto.randomInt(100, 999)}`,
+            actor: session.actor,
+            action: 'SCRATCH_CARD_REDEEMED',
+            target: cp.code,
+            details: `Redeemed coupon ${cp.short_label} · Transaction ${txnId}`,
+          },
+        }).catch(() => undefined);
+        return jsonResponse(200, {
+          ok: true,
+          status: 'REDEEMED',
+          message: 'REDEMPTION SUCCESSFUL',
+          card: mapCouponAsScratchCard(updatedCp),
+          customer,
+          redemption: {
+            id: txnId,
+            transactionId: txnId,
+            scratchCardId: cp.code,
+            scratchCardCode: cp.code,
+            customerId: cp.customer_id,
+            customerName: cp.customer_name,
+            redeemedByAdminId: session.actor,
+            redeemedAt: nowIso,
+            rewardValue: cp.short_label,
+            notes,
+          },
+        });
+      }
+
+      const promo = ROTATING_OFFERS[normalized];
+      if (promo) {
+        const nowIso = new Date().toISOString();
+        const txnId = buildRedemptionTxnId();
+        await sbRequestSafe('audit_logs', null, {
+          method: 'POST',
+          body: {
+            id: `LOG-${Date.now()}-${crypto.randomInt(100, 999)}`,
+            actor: session.actor,
+            action: 'PROMO_OFFER_APPLIED',
+            target: normalized,
+            details: `Applied ${promo.shortLabel} promo (${notes || 'Counter bill verified'}) · Ref ${txnId}`,
+          },
+        }).catch(() => undefined);
+        return jsonResponse(200, {
+          ok: true,
+          status: 'REDEEMED',
+          message: 'PROMO OFFER APPLIED',
+          card: { ...buildPromoScratchCard(normalized, promo), redeemedAt: nowIso, redeemedBy: session.actor, redemptionTransactionId: txnId },
+          customer: { id: 'OFFER-POOL', name: 'All Store Shoppers', phone: 'Promo Offer' },
+          redemption: {
+            id: txnId,
+            transactionId: txnId,
+            scratchCardId: normalized,
+            scratchCardCode: normalized,
+            customerId: 'OFFER-POOL',
+            customerName: 'All Store Shoppers',
+            redeemedByAdminId: session.actor,
+            redeemedAt: nowIso,
+            rewardValue: promo.shortLabel,
+            notes,
+          },
+        });
+      }
+
+      const invalidMsg = rpcPayload?.message || 'INVALID CARD: Unknown or tampered card.';
+      return jsonResponse(404, { ok: false, status: 'INVALID', message: invalidMsg, error: invalidMsg, card: null, customer: null, redemption: null });
     }
 
     const isAdminOnlyRoute =

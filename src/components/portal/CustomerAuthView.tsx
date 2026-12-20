@@ -143,7 +143,7 @@ export function CustomerAuthView({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Brand Story Panel */}
-        <div className="lg:col-span-5 space-y-5">
+        <div className="order-2 lg:order-1 lg:col-span-5 space-y-5">
           <div>
             <div className="flex items-center gap-3 mb-2">
               <BrandLogo size="md" alt="Pari Collection" />
@@ -189,7 +189,7 @@ export function CustomerAuthView({
         </div>
 
         {/* Right Auth Card */}
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-[#1F1419]/10 shadow-sm p-6 md:p-8">
+        <div className="order-1 lg:order-2 lg:col-span-7 bg-white rounded-2xl border border-[#1F1419]/10 shadow-sm p-6 md:p-8">
           {oauthLoading ? (
             <div className="py-12 text-center space-y-3">
               <div className="w-8 h-8 border-2 border-[#C2185B] border-t-transparent rounded-full animate-spin mx-auto" />
@@ -214,7 +214,7 @@ export function CustomerAuthView({
                   onClick={() => switchModeRoute('register')}
                   className="px-4 py-2 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer text-[#5C4650] hover:text-[#C2185B] hover:bg-[#FCE4EC]/50"
                 >
-                  New Member Registration
+                  New Registration
                 </button>
               </div>
 

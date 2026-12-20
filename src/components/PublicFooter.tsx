@@ -398,7 +398,7 @@ export function PublicFooter({ config }: PublicFooterProps) {
         {/* Dynamic Contact Information Strip */}
         <div className={`mt-10 pt-8 border-t ${theme.divider}`}>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
-            <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
               {storeAddress && (
                 <div className="flex items-start gap-2.5">
                   <MapPin className={`w-4 h-4 shrink-0 mt-0.5 ${theme.accentIcon}`} />
@@ -450,14 +450,14 @@ export function PublicFooter({ config }: PublicFooterProps) {
               )}
             </div>
 
-            <div className="lg:col-span-4 flex flex-wrap lg:justify-end gap-2">
+            <div className="lg:col-span-5 flex flex-nowrap items-center lg:justify-end gap-1.5 sm:gap-2 w-full">
               {telDigits && (
                 <a
                   href={`tel:+${telDigits}`}
-                  className={`min-h-[42px] px-4 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${theme.callBtn}`}
+                  className={`flex-auto lg:flex-initial justify-center min-w-0 min-h-[40px] sm:min-h-[42px] px-2 sm:px-3.5 rounded-xl border text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors ${theme.callBtn}`}
                 >
-                  <Phone className={`w-3.5 h-3.5 ${theme.callIcon}`} />
-                  <span>Call Now</span>
+                  <Phone className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${theme.callIcon}`} />
+                  <span className="truncate">Call Now</span>
                 </a>
               )}
               {whatsappUrl && (
@@ -465,10 +465,10 @@ export function PublicFooter({ config }: PublicFooterProps) {
                   href={whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-h-[42px] px-4 rounded-xl bg-[#15803D] hover:bg-[#166534] text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors"
+                  className="flex-auto lg:flex-initial justify-center min-w-0 min-h-[40px] sm:min-h-[42px] px-2 sm:px-3.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-[11px] sm:text-xs font-semibold text-white inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors"
                 >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  <span>WhatsApp Us</span>
+                  <MessageCircle className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                  <span className="truncate">WhatsApp Us</span>
                 </a>
               )}
               {directionsUrl && (
@@ -476,11 +476,11 @@ export function PublicFooter({ config }: PublicFooterProps) {
                   href={directionsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-h-[42px] px-4 rounded-xl bg-[#C2185B] hover:bg-[#A01149] text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors"
+                  className="flex-auto lg:flex-initial justify-center min-w-0 min-h-[40px] sm:min-h-[42px] px-2 sm:px-3.5 rounded-xl bg-[#C2185B] hover:bg-[#A01149] text-[11px] sm:text-xs font-semibold text-white inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors"
                 >
-                  <Navigation className="w-3.5 h-3.5" />
-                  <span>Get Directions</span>
-                  <ExternalLink className="w-3 h-3 opacity-80" />
+                  <Navigation className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                  <span className="truncate">Get Directions</span>
+                  <ExternalLink className="hidden sm:inline w-3 h-3 shrink-0 opacity-80" />
                 </a>
               )}
             </div>

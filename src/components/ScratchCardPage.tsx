@@ -4,7 +4,12 @@ import { api } from '../api.ts';
 import { ROTATING_BIG_SALE_OFFERS } from '../data/rotatingOffers.ts';
 import { getCopy } from '../i18n.ts';
 import type { Coupon, Language, PublicConfig, ScratchCard, StoreSettings } from '../types.ts';
-import { downloadScratchCardQrPng } from '../utils/scratchQrExport.ts';
+import {
+  buildScratchVerifyUrl,
+  downloadScratchCardQrPng,
+  shareScratchCardImageOnWhatsApp,
+  type ScratchCardImageAsset,
+} from '../utils/scratchQrExport.ts';
 import { BrandLogo } from './BrandLogo.tsx';
 import { ScratchCardQrBadge } from './ScratchCardQrBadge.tsx';
 import primeMemberCollectionImg from '../assets/images/prime_member_collection_1797705084004.jpg';
@@ -131,6 +136,8 @@ export function ScratchCardPage({
   const [copied, setCopied] = useState(false);
   const [qrZoomOpen, setQrZoomOpen] = useState(false);
   const [downloadingQr, setDownloadingQr] = useState(false);
+  const [sharingWhatsApp, setSharingWhatsApp] = useState(false);
+  const [sharePreview, setSharePreview] = useState<ScratchCardImageAsset | null>(null);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -481,49 +488,70 @@ export function ScratchCardPage({
     );
   }
 
-  const whatsAppShareUrl = `https://wa.me/?text=${encodeURIComponent(
-    [
-      '*PARI COLLECTION — Lucky Shopping Reward*',
-      'Congratulations! My Pari Collection gift is ready!',
-      '',
-      `Reward: *${coupon.rewardTitle}*`,
-      `Coupon Code: *${coupon.code}*`,
-      `Minimum Shopping: ₹${coupon.minSpend}`,
-      `Valid Until: ${formatDate(coupon.expiryDate)}`,
-      'Redemption: *Offline Store Only*',
-      '',
-      settings?.storeAddress ? `Store: ${settings.storeAddress}` : 'Visit Pari Collection store to redeem!',
-    ].join('\n')
-  )}`;
-
   const isExpired = coupon.expiryDate < new Date().toISOString().slice(0, 10);
   const verificationQrValue = coupon.qrToken || coupon.code;
+  const verifyLink = buildScratchVerifyUrl(verificationQrValue);
+  const whatsAppMessage = [
+    '*PARI COLLECTION — Lucky Shopping Reward*',
+    'Congratulations! My Pari Collection gift is ready!',
+    '',
+    `Reward: *${coupon.rewardTitle}*`,
+    `Coupon Code: *${coupon.code}*`,
+    `Minimum Shopping: ₹${coupon.minSpend.toLocaleString('en-IN')}`,
+    `Valid Until: ${formatDate(coupon.expiryDate)}`,
+    'Redemption: *Offline Store Only*',
+    `Verify QR Card: ${verifyLink}`,
+    '',
+    settings?.storeAddress ? `Store: ${settings.storeAddress}` : 'Visit Pari Collection store to redeem!',
+  ].join('\n');
+  const whatsAppShareUrl = `https://wa.me/?text=${encodeURIComponent(whatsAppMessage)}`;
+
+  function buildExportCard(): ScratchCard {
+    return {
+      id: coupon!.id || coupon!.code,
+      customerId: coupon!.customerId,
+      customerName: coupon!.customerName,
+      scratchCardCode: coupon!.code,
+      qrToken: verificationQrValue,
+      rewardId: coupon!.rewardId,
+      rewardType: coupon!.discountType || 'flat',
+      rewardValue: coupon!.shortLabel,
+      rewardTitle: coupon!.rewardTitle,
+      minPurchase: coupon!.minSpend,
+      maxDiscount: coupon!.maximumDiscount || 0,
+      status: coupon!.redeemed ? 'Redeemed' : isExpired ? 'Expired' : revealed ? 'Scratched' : 'Available',
+      issuedAt: coupon!.issuedAt,
+      expiryDate: coupon!.expiryDate,
+      scratchedAt: coupon!.scratchedAt,
+      redeemedAt: coupon!.redeemedAt,
+    };
+  }
 
   async function handleDownloadQr() {
     if (!coupon) return;
     setDownloadingQr(true);
     try {
-      const exportCard: ScratchCard = {
-        id: coupon.id || coupon.code,
-        customerId: coupon.customerId,
-        customerName: coupon.customerName,
-        scratchCardCode: coupon.code,
-        qrToken: verificationQrValue,
-        rewardId: coupon.rewardId,
-        rewardType: coupon.discountType || 'flat',
-        rewardValue: coupon.shortLabel,
-        rewardTitle: coupon.rewardTitle,
-        minPurchase: coupon.minSpend,
-        maxDiscount: coupon.maximumDiscount || 0,
-        status: coupon.redeemed ? 'Redeemed' : isExpired ? 'Expired' : revealed ? 'Scratched' : 'Available',
-        issuedAt: coupon.issuedAt,
-        expiryDate: coupon.expiryDate,
-        scratchedAt: coupon.scratchedAt,
-        redeemedAt: coupon.redeemedAt,
-      };
-      await downloadScratchCardQrPng(exportCard, settings?.shopName || 'Pari Collection');
+      await downloadScratchCardQrPng(buildExportCard(), settings?.shopName || 'Pari Collection');
     } finally {
       setDownloadingQr(false);
+    }
+  }
+
+  async function handleShareWhatsAppWithQr(e: React.MouseEvent<HTMLAnchorElement>) {
+    e.preventDefault();
+    if (!coupon || sharingWhatsApp) return;
+    setSharingWhatsApp(true);
+    try {
+      const result = await shareScratchCardImageOnWhatsApp(
+        buildExportCard(),
+        whatsAppMessage,
+        settings?.shopName || 'Pari Collection'
+      );
+      if (result.mode === 'downloaded' && result.asset) {
+        setSharePreview(result.asset);
+      }
+    } finally {
+      setSharingWhatsApp(false);
     }
   }
 
@@ -642,8 +670,8 @@ export function ScratchCardPage({
         {/* Right Interactive Scratch Card */}
         <div className="lg:col-span-6 order-1 lg:order-2 flex justify-center">
           <div className="w-full max-w-[480px] bg-white border border-[#F3CDDB] rounded-3xl p-5 md:p-6 shadow-lg shadow-[#C2185B]/10">
-            <div className="flex items-start justify-between gap-3 mb-4">
-              <div className="flex items-center gap-2.5">
+            <div className="flex items-start justify-between gap-3 md:mb-4">
+              <div className="hidden md:flex items-center gap-2.5">
                 <BrandLogo src={settings?.footerLogoUrl} size="sm" alt={settings?.shopName || 'Pari Collection'} />
                 <div>
                   <span className="font-display text-lg font-bold text-[#C2185B] block leading-tight">
@@ -738,10 +766,12 @@ export function ScratchCardPage({
                   href={whatsAppShareUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full min-h-[46px] px-4 py-2.5 rounded-lg bg-[#128C4A] text-white text-sm font-semibold hover:bg-[#0E723C] transition-colors inline-flex items-center justify-center gap-2"
+                  onClick={(e) => void handleShareWhatsAppWithQr(e)}
+                  aria-disabled={sharingWhatsApp}
+                  className="w-full min-h-[46px] px-4 py-2.5 rounded-lg bg-[#128C4A] text-white text-sm font-semibold hover:bg-[#0E723C] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <MessageCircle className="w-4 h-4" />
-                  {t.shareWhatsAppBtn}
+                  <span>{sharingWhatsApp ? 'Preparing QR Card...' : t.shareWhatsAppBtn}</span>
                 </a>
               </div>
 
@@ -843,6 +873,63 @@ export function ScratchCardPage({
               <Download className="w-4 h-4" />
               <span>{downloadingQr ? 'Saving QR Pass...' : 'Download QR Code PNG'}</span>
             </button>
+          </div>
+        </div>
+      )}
+      {sharePreview && (
+        <div
+          className="fixed inset-0 z-50 bg-[#1F1419]/60 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Share Reward QR Card on WhatsApp"
+          onClick={() => setSharePreview(null)}
+        >
+          <div
+            className="bg-white w-full max-w-sm rounded-2xl border border-[#F0D78C] shadow-xl p-5 space-y-4 text-center max-h-[92vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-lg font-bold text-[#1F1419]">
+                Reward &amp; QR Card Ready
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSharePreview(null)}
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-[#5C4650] hover:bg-[#FCE4EC]/60 cursor-pointer"
+                aria-label="Close share preview"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="rounded-xl overflow-hidden border border-[#F3CDDB] bg-[#FFFDF8]">
+              <img
+                src={sharePreview.dataUrl}
+                alt={`Pari Collection scratch card reward image with QR code for ${coupon.code}`}
+                className="w-full h-auto object-contain"
+              />
+            </div>
+            <p className="text-xs text-[#5C4650] leading-relaxed">
+              QR reward card image has been saved. Open WhatsApp to send the reward details and attach the QR card image!
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <a
+                href={whatsAppShareUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[42px] px-4 rounded-xl bg-[#128C4A] hover:bg-[#0E723C] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>Open WhatsApp</span>
+              </a>
+              <a
+                href={sharePreview.dataUrl}
+                download={sharePreview.fileName}
+                className="min-h-[42px] px-4 rounded-xl bg-[#FFF9E6] border border-[#F0D78C] text-[#634400] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+              >
+                <Download className="w-4 h-4" />
+                <span>Save Image</span>
+              </a>
+            </div>
           </div>
         </div>
       )}

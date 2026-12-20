@@ -1730,6 +1730,124 @@ function mapVerifyRpc(raw: RawVerifyRpcResult): ScratchVerifyResult {
   };
 }
 
+function maskCustomerPhone(phone?: string | null): string {
+  const p = String(phone || '');
+  if (p.length >= 4) return '*'.repeat(Math.max(p.length - 4, 2)) + p.slice(-4);
+  return '******';
+}
+
+function buildRedemptionTxnId(): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date());
+  const get = (t: string) => parts.find((x) => x.type === t)?.value || '00';
+  const rand = crypto.randomBytes(3).toString('hex').toUpperCase();
+  return `TXN-${get('year')}${get('month')}${get('day')}-${get('hour')}${get('minute')}${get('second')}-${rand}`;
+}
+
+function mapCouponToScratchCard(cp: DbCouponRow): ScratchCard {
+  const expired = cp.expiry_date < todayISO(0);
+  return {
+    id: cp.code,
+    customerId: cp.customer_id,
+    customerName: cp.customer_name,
+    scratchCardCode: cp.code,
+    qrToken: cp.code,
+    rewardId: cp.reward_id as RewardId,
+    rewardType: (cp.discount_type as CouponDiscountType) || 'flat',
+    rewardValue: cp.short_label,
+    rewardTitle: cp.reward_title,
+    minPurchase: cp.min_spend,
+    maxDiscount: cp.maximum_discount || 0,
+    status: cp.redeemed ? 'Redeemed' : expired ? 'Expired' : cp.scratched ? 'Scratched' : 'Available',
+    issuedAt: cp.issued_at,
+    expiryDate: cp.expiry_date,
+    scratchedAt: cp.scratched_at,
+    redeemedAt: cp.redeemed_at,
+    redeemedBy: cp.redeemed_by,
+  };
+}
+
+async function findScratchCardRow(rawCode: string): Promise<DbScratchCardRow | null> {
+  const byToken = await sbRequestSafe<DbScratchCardRow[]>(
+    `scratch_cards?qr_token=eq.${encodeURIComponent(rawCode)}&limit=1`,
+    []
+  );
+  if (byToken[0]) return byToken[0];
+  const byCode = await sbRequestSafe<DbScratchCardRow[]>(
+    `scratch_cards?scratch_card_code=eq.${encodeURIComponent(rawCode.toUpperCase())}&limit=1`,
+    []
+  );
+  return byCode[0] || null;
+}
+
+async function patchScratchCardSafe(
+  filterQuery: string,
+  patch: Record<string, unknown>
+): Promise<DbScratchCardRow[]> {
+  try {
+    return await sbRequest<DbScratchCardRow[]>(`scratch_cards?${filterQuery}`, {
+      method: 'PATCH',
+      prefer: 'return=representation',
+      body: patch,
+    });
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    return sbRequest<DbScratchCardRow[]>(`scratch_cards?${filterQuery}`, {
+      method: 'PATCH',
+      prefer: 'return=representation',
+      body: stripKeys(patch, ['redemption_transaction_id']),
+    });
+  }
+}
+
+async function verifyScratchCardViaTables(rawCode: string): Promise<ScratchVerifyResult | null> {
+  const sc = await findScratchCardRow(rawCode);
+  if (!sc) return null;
+  const [custRows, redRows] = await Promise.all([
+    sbRequestSafe<DbCustomerRow[]>(`customers?id=eq.${encodeURIComponent(sc.customer_id)}&limit=1`, []),
+    sbRequestSafe<DbRedemptionRow[]>(`scratch_redemptions?scratch_card_id=eq.${encodeURIComponent(sc.id)}&limit=1`, []),
+  ]);
+  const cust = custRows[0] || null;
+  const red = redRows[0] || null;
+  const customer = cust
+    ? { id: cust.id, name: cust.name, phone: maskCustomerPhone(cust.phone) }
+    : { id: sc.customer_id, name: 'Valued Member', phone: '******' };
+  const today = todayISO(0);
+  if (sc.status === 'Redeemed' || red) {
+    return {
+      status: 'ALREADY_REDEEMED',
+      message: 'ALREADY REDEEMED: This card was previously used.',
+      card: mapScratchCard(sc, customer.name),
+      customer,
+      redemption: red ? mapRedemption(red, customer.name) : null,
+    };
+  }
+  if (sc.status === 'Expired' || (sc.expiry_date && sc.expiry_date < today)) {
+    return {
+      status: 'EXPIRED',
+      message: 'EXPIRED CARD: Redemption period has ended.',
+      card: mapScratchCard({ ...sc, status: 'Expired' }, customer.name),
+      customer,
+      redemption: null,
+    };
+  }
+  return {
+    status: 'VALID',
+    message: 'VALID SCRATCH CARD',
+    card: mapScratchCard(sc, customer.name),
+    customer,
+    redemption: null,
+  };
+}
+
 export async function sbAdminVerifyScratchCard(codeOrToken: string): Promise<ScratchVerifyResult> {
   const rawCode = codeOrToken.trim();
   if (!rawCode) {
@@ -1741,12 +1859,19 @@ export async function sbAdminVerifyScratchCard(codeOrToken: string): Promise<Scr
       redemption: null,
     };
   }
-  const raw = await sbRequest<RawVerifyRpcResult>('rpc/rpc_verify_scratch_card', {
-    method: 'POST',
-    body: { p_code: rawCode },
-  });
-  const mapped = mapVerifyRpc(raw);
-  if (mapped.status !== 'INVALID') return mapped;
+  let mapped: ScratchVerifyResult | null = null;
+  try {
+    const raw = await sbRequest<RawVerifyRpcResult>('rpc/rpc_verify_scratch_card', {
+      method: 'POST',
+      body: { p_code: rawCode },
+    });
+    mapped = mapVerifyRpc(raw);
+    if (mapped.status !== 'INVALID') return mapped;
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    const tableVerified = await verifyScratchCardViaTables(rawCode);
+    if (tableVerified) return tableVerified;
+  }
 
   const normalized = rawCode.toUpperCase();
   const couponRows = await sbRequestSafe<DbCouponRow[]>(
@@ -1756,26 +1881,8 @@ export async function sbAdminVerifyScratchCard(codeOrToken: string): Promise<Scr
   const cp = couponRows[0];
   if (cp) {
     const expired = cp.expiry_date < todayISO(0);
-    const mappedCard: ScratchCard = {
-      id: cp.code,
-      customerId: cp.customer_id,
-      customerName: cp.customer_name,
-      scratchCardCode: cp.code,
-      qrToken: cp.code,
-      rewardId: cp.reward_id as RewardId,
-      rewardType: (cp.discount_type as CouponDiscountType) || 'flat',
-      rewardValue: cp.short_label,
-      rewardTitle: cp.reward_title,
-      minPurchase: cp.min_spend,
-      maxDiscount: cp.maximum_discount || 0,
-      status: cp.redeemed ? 'Redeemed' : expired ? 'Expired' : cp.scratched ? 'Scratched' : 'Available',
-      issuedAt: cp.issued_at,
-      expiryDate: cp.expiry_date,
-      scratchedAt: cp.scratched_at,
-      redeemedAt: cp.redeemed_at,
-      redeemedBy: cp.redeemed_by,
-    };
-    const customer = { id: cp.customer_id, name: cp.customer_name, phone: cp.customer_phone || '******' };
+    const mappedCard = mapCouponToScratchCard(cp);
+    const customer = { id: cp.customer_id, name: cp.customer_name, phone: maskCustomerPhone(cp.customer_phone) };
     if (cp.redeemed) {
       return { status: 'ALREADY_REDEEMED', message: 'ALREADY REDEEMED: This card was previously used.', card: mappedCard, customer, redemption: null };
     }
@@ -1814,7 +1921,15 @@ export async function sbAdminVerifyScratchCard(codeOrToken: string): Promise<Scr
     };
   }
 
-  return mapped;
+  return (
+    mapped || {
+      status: 'INVALID',
+      message: 'INVALID CARD: Unknown or tampered card.',
+      card: null,
+      customer: null,
+      redemption: null,
+    }
+  );
 }
 
 export async function sbAdminRedeemScratchCard(input: {
@@ -1824,6 +1939,9 @@ export async function sbAdminRedeemScratchCard(input: {
   notes?: string;
 }): Promise<ScratchVerifyResult> {
   const rawCode = input.code.trim();
+  const actor = input.actor.trim() || 'Store Staff';
+  const role = String(input.role || 'cashier').toLowerCase().trim();
+  const notes = (input.notes || '').trim();
   if (!rawCode) {
     return {
       ok: false,
@@ -1834,16 +1952,302 @@ export async function sbAdminRedeemScratchCard(input: {
       redemption: null,
     };
   }
-  const raw = await sbRequest<RawVerifyRpcResult>('rpc/rpc_redeem_scratch_card', {
-    method: 'POST',
-    body: {
-      p_code: rawCode,
-      p_admin_id: input.actor.trim() || 'Store Staff',
-      p_notes: (input.notes || '').trim(),
-      p_role: input.role || 'cashier',
-    },
-  });
-  return mapVerifyRpc(raw);
+  if (!['super_admin', 'admin', 'cashier'].includes(role)) {
+    return {
+      ok: false,
+      status: 'UNAUTHORIZED',
+      message: 'UNAUTHORIZED: Staff member does not have permission.',
+      card: null,
+      customer: null,
+      redemption: null,
+    };
+  }
+
+  let mappedRpc: ScratchVerifyResult | null = null;
+  try {
+    const raw = await sbRequest<RawVerifyRpcResult>('rpc/rpc_redeem_scratch_card', {
+      method: 'POST',
+      body: {
+        p_code: rawCode,
+        p_admin_id: actor,
+        p_notes: notes,
+        p_role: role,
+      },
+    });
+    mappedRpc = mapVerifyRpc(raw);
+    if (mappedRpc.status !== 'INVALID') return mappedRpc;
+  } catch (err) {
+    if (!isSchemaCacheMissingError(err)) throw err;
+    const roleRows = await sbRequestSafe<Array<{ active?: boolean }> | null>(
+      `staff_roles?role=eq.${encodeURIComponent(role)}&limit=1`,
+      null
+    );
+    if (Array.isArray(roleRows) && roleRows[0] && roleRows[0].active === false) {
+      return {
+        ok: false,
+        status: 'UNAUTHORIZED',
+        message: 'UNAUTHORIZED: This staff role is currently disabled.',
+        card: null,
+        customer: null,
+        redemption: null,
+      };
+    }
+
+    const sc = await findScratchCardRow(rawCode);
+    if (sc) {
+      const [custRows, existingRedRows] = await Promise.all([
+        sbRequestSafe<DbCustomerRow[]>(`customers?id=eq.${encodeURIComponent(sc.customer_id)}&limit=1`, []),
+        sbRequestSafe<DbRedemptionRow[]>(`scratch_redemptions?scratch_card_id=eq.${encodeURIComponent(sc.id)}&limit=1`, []),
+      ]);
+      const cust = custRows[0] || null;
+      const existingRed = existingRedRows[0] || null;
+      const customer = cust
+        ? { id: cust.id, name: cust.name, phone: maskCustomerPhone(cust.phone) }
+        : { id: sc.customer_id, name: 'Valued Member', phone: '******' };
+
+      if (sc.status === 'Redeemed' || existingRed) {
+        return {
+          ok: false,
+          status: 'ALREADY_REDEEMED',
+          message: 'ALREADY REDEEMED: This card was previously used.',
+          card: mapScratchCard(sc, customer.name),
+          customer,
+          redemption: existingRed ? mapRedemption(existingRed, customer.name) : null,
+        };
+      }
+
+      const today = todayISO(0);
+      if (sc.status === 'Expired' || (sc.expiry_date && sc.expiry_date < today)) {
+        if (sc.status !== 'Expired') {
+          await patchScratchCardSafe(`id=eq.${encodeURIComponent(sc.id)}`, { status: 'Expired' }).catch(() => undefined);
+        }
+        return {
+          ok: false,
+          status: 'EXPIRED',
+          message: 'EXPIRED CARD: Redemption period has ended.',
+          card: mapScratchCard({ ...sc, status: 'Expired' }, customer.name),
+          customer,
+          redemption: null,
+        };
+      }
+
+      const nowIso = new Date().toISOString();
+      const txnId = buildRedemptionTxnId();
+      const patchedRows = await patchScratchCardSafe(
+        `id=eq.${encodeURIComponent(sc.id)}&status=neq.Redeemed`,
+        {
+          status: 'Redeemed',
+          scratched_at: sc.scratched_at || nowIso,
+          redeemed_at: nowIso,
+          redeemed_by: actor,
+          redemption_transaction_id: txnId,
+        }
+      );
+      if (!patchedRows[0]) {
+        const latestRed = await sbRequestSafe<DbRedemptionRow[]>(
+          `scratch_redemptions?scratch_card_id=eq.${encodeURIComponent(sc.id)}&limit=1`,
+          []
+        );
+        return {
+          ok: false,
+          status: 'ALREADY_REDEEMED',
+          message: 'ALREADY REDEEMED: This card was previously used.',
+          card: mapScratchCard({ ...sc, status: 'Redeemed' }, customer.name),
+          customer,
+          redemption: latestRed[0] ? mapRedemption(latestRed[0], customer.name) : null,
+        };
+      }
+      const updatedCard = patchedRows[0];
+      const insertedReds = await sbRequestSafe<DbRedemptionRow[]>('scratch_redemptions', [], {
+        method: 'POST',
+        prefer: 'return=representation',
+        body: {
+          transaction_id: txnId,
+          scratch_card_id: sc.id,
+          scratch_card_code: sc.scratch_card_code,
+          customer_id: sc.customer_id,
+          redeemed_by_admin_id: actor,
+          redeemed_at: nowIso,
+          reward_value: sc.reward_value,
+          notes,
+        },
+      });
+      const redRow: DbRedemptionRow = insertedReds[0] || {
+        id: txnId,
+        transaction_id: txnId,
+        scratch_card_id: sc.id,
+        scratch_card_code: sc.scratch_card_code,
+        customer_id: sc.customer_id,
+        redeemed_by_admin_id: actor,
+        redeemed_at: nowIso,
+        reward_value: sc.reward_value,
+        notes,
+      };
+      await sbRequestSafe('notifications', null, {
+        method: 'POST',
+        body: {
+          id: `NTF-${Date.now()}-${crypto.randomInt(100, 999)}`,
+          customer_id: sc.customer_id,
+          title: 'Reward Earned & Redeemed',
+          message: `Scratch card ${sc.scratch_card_code} (${sc.reward_value}) redeemed! Transaction ID: ${txnId}`,
+          category: 'reward',
+          is_read: false,
+        },
+      }).catch(() => undefined);
+      await appendAudit(actor, 'SCRATCH_CARD_REDEEMED', sc.scratch_card_code, `Redeemed ${sc.reward_value} · Transaction ${txnId}`);
+
+      return {
+        ok: true,
+        status: 'REDEEMED',
+        message: 'REDEMPTION SUCCESSFUL',
+        card: mapScratchCard(updatedCard, customer.name),
+        customer,
+        redemption: mapRedemption(redRow, customer.name),
+      };
+    }
+  }
+
+  const normalized = rawCode.toUpperCase();
+  const couponRows = await sbRequestSafe<DbCouponRow[]>(
+    `coupons?code=eq.${encodeURIComponent(normalized)}&limit=1`,
+    []
+  );
+  const cp = couponRows[0];
+  if (cp) {
+    const customer = { id: cp.customer_id, name: cp.customer_name, phone: maskCustomerPhone(cp.customer_phone) };
+    if (cp.redeemed) {
+      return {
+        ok: false,
+        status: 'ALREADY_REDEEMED',
+        message: 'ALREADY REDEEMED: This card was previously used.',
+        card: mapCouponToScratchCard(cp),
+        customer,
+        redemption: null,
+      };
+    }
+    if (cp.expiry_date < todayISO(0)) {
+      return {
+        ok: false,
+        status: 'EXPIRED',
+        message: 'EXPIRED CARD: Redemption period has ended.',
+        card: mapCouponToScratchCard(cp),
+        customer,
+        redemption: null,
+      };
+    }
+    const nowIso = new Date().toISOString();
+    const patchedCoupons = await patchCouponSafe(
+      `code=eq.${encodeURIComponent(normalized)}&redeemed=eq.false`,
+      {
+        redeemed: true,
+        scratched: true,
+        scratched_at: cp.scratched_at || nowIso,
+        redeemed_at: nowIso,
+        redeemed_by: actor,
+        status: 'Redeemed',
+      }
+    );
+    if (!patchedCoupons[0]) {
+      return {
+        ok: false,
+        status: 'ALREADY_REDEEMED',
+        message: 'ALREADY REDEEMED: This card was previously used.',
+        card: mapCouponToScratchCard({ ...cp, redeemed: true }),
+        customer,
+        redemption: null,
+      };
+    }
+    const updatedCp = patchedCoupons[0];
+    const txnId = buildRedemptionTxnId();
+    await sbRequestSafe('notifications', null, {
+      method: 'POST',
+      body: {
+        id: `NTF-${Date.now()}-${crypto.randomInt(100, 999)}`,
+        customer_id: cp.customer_id,
+        title: 'Reward Earned & Redeemed',
+        message: `Coupon ${cp.code} (${cp.short_label}) redeemed! Transaction ID: ${txnId}`,
+        category: 'reward',
+        is_read: false,
+      },
+    }).catch(() => undefined);
+    await appendAudit(actor, 'SCRATCH_CARD_REDEEMED', cp.code, `Redeemed coupon ${cp.short_label} · Transaction ${txnId}`);
+    return {
+      ok: true,
+      status: 'REDEEMED',
+      message: 'REDEMPTION SUCCESSFUL',
+      card: mapCouponToScratchCard(updatedCp),
+      customer,
+      redemption: {
+        id: txnId,
+        transactionId: txnId,
+        scratchCardId: cp.code,
+        scratchCardCode: cp.code,
+        customerId: cp.customer_id,
+        customerName: cp.customer_name,
+        redeemedByAdminId: actor,
+        redeemedAt: nowIso,
+        rewardValue: cp.short_label,
+        notes,
+      },
+    };
+  }
+
+  const rotatingOffer = findRotatingOfferByCode(normalized);
+  if (rotatingOffer) {
+    const nowIso = new Date().toISOString();
+    const txnId = buildRedemptionTxnId();
+    await appendAudit(actor, 'PROMO_OFFER_APPLIED', normalized, `Applied ${rotatingOffer.shortLabel} promo (${notes || 'Counter bill verified'}) · Ref ${txnId}`);
+    return {
+      ok: true,
+      status: 'REDEEMED',
+      message: 'PROMO OFFER APPLIED',
+      card: {
+        id: rotatingOffer.code,
+        customerId: 'OFFER-POOL',
+        customerName: 'Pari Collection Shopper',
+        scratchCardCode: rotatingOffer.code,
+        qrToken: rotatingOffer.code,
+        rewardId: rotatingOffer.rewardId,
+        rewardType: rotatingOffer.discountType,
+        rewardValue: rotatingOffer.shortLabel,
+        rewardTitle: rotatingOffer.rewardTitle,
+        minPurchase: rotatingOffer.minSpend,
+        maxDiscount: rotatingOffer.maxDiscount || 0,
+        status: 'Redeemed',
+        issuedAt: todayISO(0),
+        expiryDate: todayISO(30),
+        scratchedAt: nowIso,
+        redeemedAt: nowIso,
+        redeemedBy: actor,
+        redemptionTransactionId: txnId,
+        campaignId: 'BIG-SALE-ROTATING-10',
+      },
+      customer: { id: 'OFFER-POOL', name: 'All Store Shoppers', phone: 'Promo Offer' },
+      redemption: {
+        id: txnId,
+        transactionId: txnId,
+        scratchCardId: rotatingOffer.code,
+        scratchCardCode: rotatingOffer.code,
+        customerId: 'OFFER-POOL',
+        customerName: 'All Store Shoppers',
+        redeemedByAdminId: actor,
+        redeemedAt: nowIso,
+        rewardValue: rotatingOffer.shortLabel,
+        notes,
+      },
+    };
+  }
+
+  return (
+    mappedRpc || {
+      ok: false,
+      status: 'INVALID',
+      message: 'INVALID CARD: Unknown or tampered card.',
+      card: null,
+      customer: null,
+      redemption: null,
+    }
+  );
 }
 
 export async function sbVerifyCustomerCardToken(
