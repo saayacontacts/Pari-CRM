@@ -87,6 +87,7 @@ export interface Coupon {
   redeemedBy: string | null;
   billAmount: number | null;
   campaignId: string;
+  qrToken?: string;
 }
 
 export type ScratchCardStatus = 'Available' | 'Scratched' | 'Redeemed' | 'Expired';

@@ -61,7 +61,7 @@ export function MysteryRewardsSection({ config, lang }: MysteryRewardsSectionPro
                 </div>
 
                 <div className="pt-3 border-t border-dashed border-[#F3CDDB] flex items-center justify-between text-xs font-semibold text-[#C2185B]">
-                  <span>Tap to Try Your Luck</span>
+                  <span>Join to Unlock</span>
                   <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                 </div>
               </Link>

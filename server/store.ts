@@ -26,6 +26,7 @@ import type {
   StaffRole,
   StoreSettings,
 } from '../src/types.ts';
+import { findRotatingOfferByCode } from '../src/data/rotatingOffers.ts';
 
 export const REWARD_TIERS: RewardTier[] = [
   {
@@ -1246,7 +1247,13 @@ export function getPublicCardByCode(code: string): {
   const normalized = code.trim().toUpperCase();
   const coupon = db.coupons.find((c) => c.code.toUpperCase() === normalized);
   if (!coupon) return null;
-  return { coupon, settings: db.settings };
+  const matchedSc = (db.scratchCards || []).find(
+    (s) => s.scratchCardCode.toUpperCase() === normalized
+  );
+  return {
+    coupon: matchedSc?.qrToken ? { ...coupon, qrToken: matchedSc.qrToken } : coupon,
+    settings: db.settings,
+  };
 }
 
 export function markCardScratched(code: string): Coupon {
@@ -1647,6 +1654,90 @@ export function adminVerifyScratchCardLocal(codeOrToken: string): ScratchVerifyR
     (s) => s.qrToken === raw || s.scratchCardCode.toUpperCase() === normalized
   );
   if (!sc) {
+    // Fallback 1: Classic coupon cards (/scratch/:cardCode)
+    const cp = (db.coupons || []).find((c) => c.code.toUpperCase() === normalized);
+    if (cp) {
+      const cust = db.customers.find((c) => c.id === cp.customerId);
+      const customerInfo = cust
+        ? { id: cust.id, name: cust.name, phone: maskPhone(cust.phone) }
+        : { id: cp.customerId, name: cp.customerName || 'Club Member', phone: maskPhone(cp.customerPhone || '') };
+      const mappedCard: ScratchCard = {
+        id: cp.id || cp.code,
+        customerId: cp.customerId,
+        customerName: cp.customerName,
+        scratchCardCode: cp.code,
+        qrToken: cp.code,
+        rewardId: cp.rewardId,
+        rewardType: cp.discountType || 'flat',
+        rewardValue: cp.shortLabel,
+        rewardTitle: cp.rewardTitle,
+        minPurchase: cp.minSpend,
+        maxDiscount: cp.maximumDiscount || 0,
+        status: cp.redeemed ? 'Redeemed' : cp.expiryDate < todayISO(0) ? 'Expired' : cp.scratched ? 'Scratched' : 'Available',
+        issuedAt: cp.issuedAt,
+        expiryDate: cp.expiryDate,
+        scratchedAt: cp.scratchedAt,
+        redeemedAt: cp.redeemedAt,
+        redeemedBy: cp.redeemedBy,
+      };
+      if (cp.redeemed) {
+        return {
+          status: 'ALREADY_REDEEMED',
+          message: 'ALREADY REDEEMED: This card was previously used.',
+          card: mappedCard,
+          customer: customerInfo,
+          redemption: null,
+        };
+      }
+      if (cp.expiryDate < todayISO(0)) {
+        return {
+          status: 'EXPIRED',
+          message: 'EXPIRED CARD: Redemption period has ended.',
+          card: mappedCard,
+          customer: customerInfo,
+          redemption: null,
+        };
+      }
+      return {
+        status: 'VALID',
+        message: 'VALID SCRATCH CARD',
+        card: mappedCard,
+        customer: customerInfo,
+        redemption: null,
+      };
+    }
+
+    // Fallback 2: Rotating 10 Big-Sale Offer QR codes (/offers)
+    const rotatingOffer = findRotatingOfferByCode(normalized);
+    if (rotatingOffer) {
+      const promoCard: ScratchCard = {
+        id: rotatingOffer.code,
+        customerId: 'OFFER-POOL',
+        customerName: 'Pari Collection Shopper',
+        scratchCardCode: rotatingOffer.code,
+        qrToken: rotatingOffer.code,
+        rewardId: rotatingOffer.rewardId,
+        rewardType: rotatingOffer.discountType,
+        rewardValue: rotatingOffer.shortLabel,
+        rewardTitle: rotatingOffer.rewardTitle,
+        minPurchase: rotatingOffer.minSpend,
+        maxDiscount: rotatingOffer.maxDiscount || 0,
+        status: 'Scratched',
+        issuedAt: todayISO(0),
+        expiryDate: todayISO(30),
+        scratchedAt: new Date().toISOString(),
+        redeemedAt: null,
+        campaignId: 'BIG-SALE-ROTATING-10',
+      };
+      return {
+        status: 'VALID',
+        message: 'VALID STORE OFFER QR (Big-Sale Promo — Verify min. bill before applying)',
+        card: promoCard,
+        customer: { id: 'OFFER-POOL', name: 'All Store Shoppers', phone: 'Promo Offer' },
+        redemption: null,
+      };
+    }
+
     return {
       status: 'INVALID',
       message: 'INVALID CARD: Unknown or tampered card.',
@@ -1727,6 +1818,147 @@ export function adminRedeemScratchCardLocal(input: {
     (s) => s.qrToken === raw || s.scratchCardCode.toUpperCase() === normalized
   );
   if (!sc) {
+    const cp = (db.coupons || []).find((c) => c.code.toUpperCase() === normalized);
+    if (cp) {
+      const cust = db.customers.find((c) => c.id === cp.customerId);
+      const customerInfo = cust
+        ? { id: cust.id, name: cust.name, phone: maskPhone(cust.phone) }
+        : { id: cp.customerId, name: cp.customerName || 'Club Member', phone: maskPhone(cp.customerPhone || '') };
+      if (cp.redeemed) {
+        return {
+          ok: false,
+          status: 'ALREADY_REDEEMED',
+          message: 'ALREADY REDEEMED: This card was previously used.',
+          card: null,
+          customer: customerInfo,
+          redemption: null,
+        };
+      }
+      if (cp.expiryDate < todayISO(0)) {
+        return {
+          ok: false,
+          status: 'EXPIRED',
+          message: 'EXPIRED CARD: Redemption period has ended.',
+          card: null,
+          customer: customerInfo,
+          redemption: null,
+        };
+      }
+      const nowIso = new Date().toISOString();
+      cp.scratched = true;
+      cp.scratchedAt = cp.scratchedAt || nowIso;
+      cp.redeemed = true;
+      cp.redeemedAt = nowIso;
+      cp.redeemedBy = input.actor.trim() || 'Store Staff';
+      cp.status = 'Used';
+      const txnId = `TXN-${Date.now().toString().slice(-6)}`;
+      const redemption: ScratchRedemption = {
+        id: `RED-${Date.now()}`,
+        transactionId: txnId,
+        scratchCardId: cp.id || cp.code,
+        scratchCardCode: cp.code,
+        customerId: cp.customerId,
+        customerName: cp.customerName,
+        redeemedByAdminId: input.actor.trim() || 'Store Staff',
+        redeemedAt: nowIso,
+        rewardValue: cp.shortLabel,
+        notes: (input.notes || '').trim(),
+      };
+      db.scratchRedemptions.unshift(redemption);
+      db.auditLogs.unshift({
+        id: `LOG-${Date.now()}`,
+        actor: input.actor.trim() || 'Store Staff',
+        action: 'SCRATCH_CARD_REDEEMED',
+        target: cp.code,
+        details: `Redeemed ${cp.shortLabel} via QR (${txnId})`,
+        createdAt: nowIso,
+      });
+      writeDatabase(db);
+      return {
+        ok: true,
+        status: 'REDEEMED',
+        message: 'Coupon card verified and redeemed successfully.',
+        card: {
+          id: cp.id || cp.code,
+          customerId: cp.customerId,
+          customerName: cp.customerName,
+          scratchCardCode: cp.code,
+          qrToken: cp.code,
+          rewardId: cp.rewardId,
+          rewardType: cp.discountType || 'flat',
+          rewardValue: cp.shortLabel,
+          rewardTitle: cp.rewardTitle,
+          minPurchase: cp.minSpend,
+          maxDiscount: cp.maximumDiscount || 0,
+          status: 'Redeemed',
+          issuedAt: cp.issuedAt,
+          expiryDate: cp.expiryDate,
+          scratchedAt: cp.scratchedAt,
+          redeemedAt: cp.redeemedAt,
+          redeemedBy: cp.redeemedBy,
+          redemptionTransactionId: txnId,
+        },
+        customer: customerInfo,
+        redemption,
+      };
+    }
+
+    const rotatingOffer = findRotatingOfferByCode(normalized);
+    if (rotatingOffer) {
+      const nowIso = new Date().toISOString();
+      const txnId = `PROMO-${Date.now().toString().slice(-6)}`;
+      const redemption: ScratchRedemption = {
+        id: `RED-${Date.now()}`,
+        transactionId: txnId,
+        scratchCardId: rotatingOffer.code,
+        scratchCardCode: rotatingOffer.code,
+        customerId: 'OFFER-POOL',
+        customerName: 'Pari Collection Shopper',
+        redeemedByAdminId: input.actor.trim() || 'Store Staff',
+        redeemedAt: nowIso,
+        rewardValue: rotatingOffer.shortLabel,
+        notes: (input.notes || '').trim(),
+      };
+      db.scratchRedemptions.unshift(redemption);
+      db.auditLogs.unshift({
+        id: `LOG-${Date.now()}`,
+        actor: input.actor.trim() || 'Store Staff',
+        action: 'PROMO_OFFER_VERIFIED',
+        target: rotatingOffer.code,
+        details: `Applied ${rotatingOffer.shortLabel} on big-sale offer (${txnId})`,
+        createdAt: nowIso,
+      });
+      writeDatabase(db);
+      return {
+        ok: true,
+        status: 'REDEEMED',
+        message: `Store offer ${rotatingOffer.code} applied & logged (${txnId}).`,
+        card: {
+          id: rotatingOffer.code,
+          customerId: 'OFFER-POOL',
+          customerName: 'Pari Collection Shopper',
+          scratchCardCode: rotatingOffer.code,
+          qrToken: rotatingOffer.code,
+          rewardId: rotatingOffer.rewardId,
+          rewardType: rotatingOffer.discountType,
+          rewardValue: rotatingOffer.shortLabel,
+          rewardTitle: rotatingOffer.rewardTitle,
+          minPurchase: rotatingOffer.minSpend,
+          maxDiscount: rotatingOffer.maxDiscount || 0,
+          status: 'Redeemed',
+          issuedAt: todayISO(0),
+          expiryDate: todayISO(30),
+          scratchedAt: nowIso,
+          redeemedAt: nowIso,
+          redeemedBy: input.actor.trim() || 'Store Staff',
+          redemptionTransactionId: txnId,
+          campaignId: 'BIG-SALE-ROTATING-10',
+        },
+        customer: { id: 'OFFER-POOL', name: 'All Store Shoppers', phone: 'Promo Offer' },
+        redemption,
+      };
+    }
+
     return {
       ok: false,
       status: 'INVALID',

@@ -40,6 +40,7 @@ import {
   todayISO,
   verifyPasswordHash,
 } from './store.ts';
+import { findRotatingOfferByCode } from '../src/data/rotatingOffers.ts';
 
 function getValidatedSupabaseConfig(): { baseUrl: string; serviceKey: string } | null {
   const projectId = process.env.SUPABASE_PROJECT_ID?.trim();
@@ -1177,13 +1178,18 @@ export async function sbGetPublicCardByCode(
   code: string
 ): Promise<{ coupon: Coupon; settings: StoreSettings } | null> {
   const normalized = code.trim().toUpperCase();
-  const [couponRows, settingsRow] = await Promise.all([
+  const [couponRows, settingsRow, scratchRows] = await Promise.all([
     sbRequest<DbCouponRow[]>(`coupons?code=eq.${encodeURIComponent(normalized)}&limit=1`),
     getSettingsRow(),
+    sbRequestSafe<DbScratchCardRow[]>(
+      `scratch_cards?scratch_card_code=eq.${encodeURIComponent(normalized)}&limit=1`,
+      []
+    ),
   ]);
   if (!couponRows[0]) return null;
+  const mappedCoupon = mapCoupon(couponRows[0]);
   return {
-    coupon: mapCoupon(couponRows[0]),
+    coupon: scratchRows[0]?.qr_token ? { ...mappedCoupon, qrToken: scratchRows[0].qr_token } : mappedCoupon,
     settings: mapSettings(settingsRow),
   };
 }
@@ -1739,7 +1745,76 @@ export async function sbAdminVerifyScratchCard(codeOrToken: string): Promise<Scr
     method: 'POST',
     body: { p_code: rawCode },
   });
-  return mapVerifyRpc(raw);
+  const mapped = mapVerifyRpc(raw);
+  if (mapped.status !== 'INVALID') return mapped;
+
+  const normalized = rawCode.toUpperCase();
+  const couponRows = await sbRequestSafe<DbCouponRow[]>(
+    `coupons?code=eq.${encodeURIComponent(normalized)}&limit=1`,
+    []
+  );
+  const cp = couponRows[0];
+  if (cp) {
+    const expired = cp.expiry_date < todayISO(0);
+    const mappedCard: ScratchCard = {
+      id: cp.code,
+      customerId: cp.customer_id,
+      customerName: cp.customer_name,
+      scratchCardCode: cp.code,
+      qrToken: cp.code,
+      rewardId: cp.reward_id as RewardId,
+      rewardType: (cp.discount_type as CouponDiscountType) || 'flat',
+      rewardValue: cp.short_label,
+      rewardTitle: cp.reward_title,
+      minPurchase: cp.min_spend,
+      maxDiscount: cp.maximum_discount || 0,
+      status: cp.redeemed ? 'Redeemed' : expired ? 'Expired' : cp.scratched ? 'Scratched' : 'Available',
+      issuedAt: cp.issued_at,
+      expiryDate: cp.expiry_date,
+      scratchedAt: cp.scratched_at,
+      redeemedAt: cp.redeemed_at,
+      redeemedBy: cp.redeemed_by,
+    };
+    const customer = { id: cp.customer_id, name: cp.customer_name, phone: cp.customer_phone || '******' };
+    if (cp.redeemed) {
+      return { status: 'ALREADY_REDEEMED', message: 'ALREADY REDEEMED: This card was previously used.', card: mappedCard, customer, redemption: null };
+    }
+    if (expired) {
+      return { status: 'EXPIRED', message: 'EXPIRED CARD: Redemption period has ended.', card: mappedCard, customer, redemption: null };
+    }
+    return { status: 'VALID', message: 'VALID SCRATCH CARD', card: mappedCard, customer, redemption: null };
+  }
+
+  const rotatingOffer = findRotatingOfferByCode(normalized);
+  if (rotatingOffer) {
+    return {
+      status: 'VALID',
+      message: 'VALID STORE OFFER QR (Big-Sale Promo — Verify min. bill before applying)',
+      card: {
+        id: rotatingOffer.code,
+        customerId: 'OFFER-POOL',
+        customerName: 'Pari Collection Shopper',
+        scratchCardCode: rotatingOffer.code,
+        qrToken: rotatingOffer.code,
+        rewardId: rotatingOffer.rewardId,
+        rewardType: rotatingOffer.discountType,
+        rewardValue: rotatingOffer.shortLabel,
+        rewardTitle: rotatingOffer.rewardTitle,
+        minPurchase: rotatingOffer.minSpend,
+        maxDiscount: rotatingOffer.maxDiscount || 0,
+        status: 'Scratched',
+        issuedAt: todayISO(0),
+        expiryDate: todayISO(30),
+        scratchedAt: new Date().toISOString(),
+        redeemedAt: null,
+        campaignId: 'BIG-SALE-ROTATING-10',
+      },
+      customer: { id: 'OFFER-POOL', name: 'All Store Shoppers', phone: 'Promo Offer' },
+      redemption: null,
+    };
+  }
+
+  return mapped;
 }
 
 export async function sbAdminRedeemScratchCard(input: {

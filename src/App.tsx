@@ -396,6 +396,8 @@ export default function App() {
                   lang={lang}
                   cardCode={activeCardCode}
                   onGoRegister={() => navigate(ROUTES.REGISTER)}
+                  rotatingOffers
+                  publicConfig={publicConfig}
                 />
                 <MysteryRewardsSection config={publicConfig} lang={lang} />
               </>

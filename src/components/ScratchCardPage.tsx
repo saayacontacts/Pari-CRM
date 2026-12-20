@@ -1,15 +1,101 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Copy, Gift, MessageCircle } from 'lucide-react';
+import { ArrowRight, Check, Copy, Download, Gift, MessageCircle, RefreshCw, X } from 'lucide-react';
 import { api } from '../api.ts';
+import { ROTATING_BIG_SALE_OFFERS } from '../data/rotatingOffers.ts';
 import { getCopy } from '../i18n.ts';
-import type { Coupon, Language, StoreSettings } from '../types.ts';
+import type { Coupon, Language, PublicConfig, ScratchCard, StoreSettings } from '../types.ts';
+import { downloadScratchCardQrPng } from '../utils/scratchQrExport.ts';
 import { BrandLogo } from './BrandLogo.tsx';
-import ethnicEditImg from '../assets/images/ethnic_wear_edit_1797447798400.jpg';
+import { ScratchCardQrBadge } from './ScratchCardQrBadge.tsx';
+import primeMemberCollectionImg from '../assets/images/prime_member_collection_1797705084004.jpg';
+import primeScratchEnvelopeImg from '../assets/images/prime_scratch_envelope_1797705070183.jpg';
 
 interface ScratchCardPageProps {
   lang: Language;
   cardCode: string;
   onGoRegister: () => void;
+  rotatingOffers?: boolean;
+  publicConfig?: PublicConfig | null;
+}
+
+const ROTATING_STORAGE_KEY = 'pari_rotating_scratch_deck_v1';
+
+function shuffleIndices(count: number, avoidFirst?: number): number[] {
+  const arr = Array.from({ length: count }, (_, idx) => idx);
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  if (avoidFirst !== undefined && arr.length > 1 && arr[0] === avoidFirst) {
+    const swapIdx = 1 + Math.floor(Math.random() * (arr.length - 1));
+    [arr[0], arr[swapIdx]] = [arr[swapIdx], arr[0]];
+  }
+  return arr;
+}
+
+function drawNextRotatingIndex(fallbackLast?: number): number {
+  const total = ROTATING_BIG_SALE_OFFERS.length;
+  try {
+    const raw = window.localStorage.getItem(ROTATING_STORAGE_KEY);
+    let state: { deck: number[]; last: number | null } = { deck: [], last: null };
+    if (raw) {
+      const parsed = JSON.parse(raw) as { deck?: unknown; last?: unknown };
+      if (Array.isArray(parsed.deck)) {
+        state.deck = parsed.deck.filter(
+          (n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < total
+        );
+      }
+      if (typeof parsed.last === 'number' && parsed.last >= 0 && parsed.last < total) {
+        state.last = parsed.last;
+      }
+    }
+    const last = fallbackLast ?? state.last ?? undefined;
+    let deck = state.deck.length > 0 ? [...state.deck] : shuffleIndices(total, last);
+    let next = deck.shift()!;
+    if (last !== undefined && next === last && total > 1) {
+      deck = shuffleIndices(total, last);
+      next = deck.shift()!;
+    }
+    window.localStorage.setItem(ROTATING_STORAGE_KEY, JSON.stringify({ deck, last: next }));
+    return next;
+  } catch {
+    const candidates = Array.from({ length: total }, (_, idx) => idx).filter(
+      (idx) => idx !== fallbackLast
+    );
+    return candidates[Math.floor(Math.random() * candidates.length)] ?? 0;
+  }
+}
+
+function buildRotatingCoupon(index: number): Coupon {
+  const offer = ROTATING_BIG_SALE_OFFERS[index % ROTATING_BIG_SALE_OFFERS.length];
+  const today = new Date();
+  const expiry = new Date(today);
+  expiry.setDate(today.getDate() + 30);
+  const toIso = (d: Date) => d.toISOString().slice(0, 10);
+
+  return {
+    code: offer.code,
+    customerId: 'OFFER-POOL',
+    customerName: 'Pari Collection Shopper',
+    customerPhone: '',
+    rewardId: offer.rewardId,
+    rewardTitle: offer.rewardTitle,
+    shortLabel: offer.shortLabel,
+    discountType: offer.discountType,
+    discountValue: offer.discountValue,
+    minSpend: offer.minSpend,
+    maximumDiscount: offer.maxDiscount,
+    issuedAt: toIso(today),
+    expiryDate: toIso(expiry),
+    status: 'Active',
+    scratched: false,
+    scratchedAt: null,
+    redeemed: false,
+    redeemedAt: null,
+    redeemedBy: null,
+    billAmount: null,
+    campaignId: 'BIG-SALE-ROTATING-10',
+  };
 }
 
 const SCRATCH_THRESHOLD = 40;
@@ -21,16 +107,30 @@ function formatDate(iso: string): string {
   return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-export function ScratchCardPage({ lang, cardCode, onGoRegister }: ScratchCardPageProps) {
+export function ScratchCardPage({
+  lang,
+  cardCode,
+  onGoRegister,
+  rotatingOffers = false,
+  publicConfig = null,
+}: ScratchCardPageProps) {
   const t = getCopy(lang);
-  const [coupon, setCoupon] = useState<Coupon | null>(null);
+  const [rotatingIndex, setRotatingIndex] = useState<number>(() =>
+    rotatingOffers ? drawNextRotatingIndex() : 0
+  );
+  const [drawVersion, setDrawVersion] = useState(0);
+  const [coupon, setCoupon] = useState<Coupon | null>(() =>
+    rotatingOffers ? buildRotatingCoupon(rotatingIndex) : null
+  );
   const [settings, setSettings] = useState<StoreSettings | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!rotatingOffers);
   const [error, setError] = useState<string | null>(null);
 
   const [scratchPct, setScratchPct] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [qrZoomOpen, setQrZoomOpen] = useState(false);
+  const [downloadingQr, setDownloadingQr] = useState(false);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -41,6 +141,29 @@ export function ScratchCardPage({ lang, cardCode, onGoRegister }: ScratchCardPag
   const revealedRef = useRef(false);
 
   useEffect(() => {
+    if (!rotatingOffers || !publicConfig) return;
+    setSettings({
+      shopName: publicConfig.shopName,
+      shopTagline: publicConfig.shopTagline,
+      whatsappShopNumber: publicConfig.whatsappShopNumber,
+      contactNumber: publicConfig.contactNumber,
+      businessEmail: publicConfig.businessEmail,
+      storeAddress: publicConfig.storeAddress,
+      openingHours: publicConfig.openingHours,
+      footerLogoUrl: publicConfig.footerLogoUrl,
+      defaultExpiryDays: 30,
+      scratchThreshold: SCRATCH_THRESHOLD,
+      gasConfigured: false,
+    });
+  }, [rotatingOffers, publicConfig]);
+
+  useEffect(() => {
+    if (rotatingOffers) {
+      setLoading(false);
+      setError(null);
+      return;
+    }
+
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -66,7 +189,22 @@ export function ScratchCardPage({ lang, cardCode, onGoRegister }: ScratchCardPag
     return () => {
       cancelled = true;
     };
-  }, [cardCode]);
+  }, [cardCode, rotatingOffers]);
+
+  const handleNextRotatingCard = useCallback(() => {
+    if (!rotatingOffers) return;
+    const nextIdx = drawNextRotatingIndex(rotatingIndex);
+    setRotatingIndex(nextIdx);
+    setCoupon(buildRotatingCoupon(nextIdx));
+    revealedRef.current = false;
+    isDrawingRef.current = false;
+    lastPointRef.current = null;
+    moveTicksRef.current = 0;
+    setRevealed(false);
+    setScratchPct(0);
+    setCopied(false);
+    setDrawVersion((v) => v + 1);
+  }, [rotatingOffers, rotatingIndex]);
 
   const drawMetallicCoating = useCallback(() => {
     const stage = stageRef.current;
@@ -154,7 +292,7 @@ export function ScratchCardPage({ lang, cardCode, onGoRegister }: ScratchCardPag
         window.removeEventListener('resize', handleResize);
       };
     }
-  }, [loading, coupon, revealed, drawMetallicCoating]);
+  }, [loading, coupon, revealed, drawVersion, drawMetallicCoating]);
 
   const fireConfetti = useCallback(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -219,13 +357,14 @@ export function ScratchCardPage({ lang, cardCode, onGoRegister }: ScratchCardPag
     setRevealed(true);
     setScratchPct(100);
     fireConfetti();
+    if (rotatingOffers) return;
     try {
       const updated = await api.markCardScratched(coupon.code);
       setCoupon(updated.coupon);
     } catch {
       // UI still stays revealed smoothly
     }
-  }, [coupon, fireConfetti]);
+  }, [coupon, fireConfetti, rotatingOffers]);
 
   function eraseAt(x: number, y: number) {
     const canvas = canvasRef.current;
@@ -358,6 +497,35 @@ export function ScratchCardPage({ lang, cardCode, onGoRegister }: ScratchCardPag
   )}`;
 
   const isExpired = coupon.expiryDate < new Date().toISOString().slice(0, 10);
+  const verificationQrValue = coupon.qrToken || coupon.code;
+
+  async function handleDownloadQr() {
+    if (!coupon) return;
+    setDownloadingQr(true);
+    try {
+      const exportCard: ScratchCard = {
+        id: coupon.id || coupon.code,
+        customerId: coupon.customerId,
+        customerName: coupon.customerName,
+        scratchCardCode: coupon.code,
+        qrToken: verificationQrValue,
+        rewardId: coupon.rewardId,
+        rewardType: coupon.discountType || 'flat',
+        rewardValue: coupon.shortLabel,
+        rewardTitle: coupon.rewardTitle,
+        minPurchase: coupon.minSpend,
+        maxDiscount: coupon.maximumDiscount || 0,
+        status: coupon.redeemed ? 'Redeemed' : isExpired ? 'Expired' : revealed ? 'Scratched' : 'Available',
+        issuedAt: coupon.issuedAt,
+        expiryDate: coupon.expiryDate,
+        scratchedAt: coupon.scratchedAt,
+        redeemedAt: coupon.redeemedAt,
+      };
+      await downloadScratchCardQrPng(exportCard, settings?.shopName || 'Pari Collection');
+    } finally {
+      setDownloadingQr(false);
+    }
+  }
 
   return (
     <section className="py-8 md:py-14 bg-gradient-to-b from-[#FFFCFA] to-white border-b border-[#1F1419]/8 relative">
@@ -365,47 +533,109 @@ export function ScratchCardPage({ lang, cardCode, onGoRegister }: ScratchCardPag
 
       <div className="max-w-6xl mx-auto px-4 md:px-7 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
         {/* Left Store Column */}
-        <div className="lg:col-span-6 order-2 lg:order-1">
-          <p className="text-xs font-semibold text-[#C2185B] mb-2">
-            PARI COLLECTION · {t.offlineOnlyLabel}
-          </p>
-          <h1 className="font-display text-3xl md:text-4xl font-bold text-[#1F1419] text-balance mb-3">
+        <div className="lg:col-span-6 order-2 lg:order-1 flex flex-col justify-center">
+          <h1 className="font-display text-3xl md:text-4xl lg:text-[2.65rem] font-bold text-[#1F1419] leading-[1.14] text-balance mb-3.5">
             Unwrap your pre-assigned store shopping gift
           </h1>
-          <p className="text-sm md:text-base text-[#5C4650] mb-6 max-w-[52ch]">
-            This card was prepared exclusively for <strong>{coupon.customerName}</strong>. Scratch at least 40% of the silver coating to reveal your code.
+          <p className="text-sm md:text-base text-[#5C4650] mb-6 max-w-[52ch] leading-relaxed">
+            {rotatingOffers ? (
+              <>
+                10 rotating big-bill festive offers — a new offer appears every time you visit or
+                switch cards. Scratch at least 40% of the silver coating to reveal your coupon code.
+              </>
+            ) : (
+              <>
+                This card was prepared exclusively for{' '}
+                <strong className="font-semibold text-[#1F1419]">{coupon.customerName}</strong>.
+                Scratch at least 40% of the silver coating to reveal your unique coupon code.
+              </>
+            )}
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
-            <div className="bg-[#FFF3F7] border border-[#F3CDDB] rounded-2xl p-5 flex flex-col items-center justify-center text-center">
+          {/* Editorial Photo Showcase */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5 mb-6">
+            <div className="sm:col-span-7 relative rounded-2xl overflow-hidden border border-[#F0D78C] bg-[#1F1419] aspect-[4/3]">
+              <img
+                src={primeScratchEnvelopeImg}
+                alt="Wax-sealed boutique envelope and brushed-silver scratch foil card"
+                className="w-full h-full object-cover"
+                referrerPolicy="no-referrer"
+              />
               <div
-                className={`w-16 h-16 rounded-2xl flex items-center justify-center mb-3 transition-transform duration-500 ${
-                  revealed ? 'bg-[#FFF9E6] border border-[#F0D78C] scale-110' : 'bg-[#C2185B] text-white gift-float'
-                }`}
-              >
-                <Gift className={`w-8 h-8 ${revealed ? 'text-[#C2185B]' : 'text-[#FFD54F]'}`} />
+                className="absolute inset-0 bg-gradient-to-t from-[#1F1419]/80 via-[#1F1419]/20 to-transparent"
+                aria-hidden="true"
+              />
+              <div className="absolute inset-x-0 bottom-0 p-3.5 flex items-center gap-2.5 text-white">
+                <span
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-transform duration-300 ${
+                    revealed ? 'bg-[#FFF9E6] text-[#C2185B] scale-105' : 'bg-[#C2185B] text-[#FFD54F]'
+                  }`}
+                >
+                  <Gift className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold leading-tight">
+                    {revealed ? 'Reward unwrapped' : 'Sealed store gift inside'}
+                  </p>
+                  <p className="text-[11px] text-white/80 truncate">
+                    {revealed ? 'Present code at checkout counter' : 'Scratch card on the right to reveal'}
+                  </p>
+                </div>
               </div>
-              <p className="text-xs font-semibold text-[#5C4650]">
-                {revealed ? 'Reward unwrapped! Present code at counter.' : 'Pre-assigned store gift sealed inside'}
-              </p>
             </div>
 
-            <div className="rounded-2xl overflow-hidden border border-[#1F1419]/10 aspect-[4/3]">
+            <div className="sm:col-span-5 rounded-2xl overflow-hidden border border-[#1F1419]/10 bg-[#FFF3F7] aspect-[4/3] sm:aspect-auto">
               <img
-                src={ethnicEditImg}
-                alt="Pari Collection ethnic wear collection"
+                src={primeMemberCollectionImg}
+                alt="Pari Collection blush Banarasi silk saree, embroidered kurta, and gold jhumkas"
                 className="w-full h-full object-cover"
                 referrerPolicy="no-referrer"
               />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[#7A626D]">
-            <span>{t.offlineOnlyLabel}</span>
-            <span aria-hidden="true">·</span>
-            <span className="tabular-nums">Issued {formatDate(coupon.issuedAt)}</span>
-            <span aria-hidden="true">·</span>
-            <span>Single-Use Redemption</span>
+          {/* Hairline-Separated Redemption Steps */}
+          <div className="divide-y divide-[#1F1419]/8 border-y border-[#1F1419]/8 mb-5 text-sm">
+            <div className="py-2.5 flex items-baseline gap-3">
+              <span className="text-xs font-bold text-[#C2185B] tabular-nums shrink-0">01.</span>
+              <p className="text-[#5C4650]">
+                <strong className="font-semibold text-[#1F1419]">Scratch the silver seal</strong> to
+                uncover your pre-assigned coupon code.
+              </p>
+            </div>
+            <div className="py-2.5 flex items-baseline gap-3">
+              <span className="text-xs font-bold text-[#C2185B] tabular-nums shrink-0">02.</span>
+              <p className="text-[#5C4650]">
+                <strong className="font-semibold text-[#1F1419]">Show at store counter</strong> during
+                offline billing before the expiry date.
+              </p>
+            </div>
+            <div className="py-2.5 flex items-baseline gap-3">
+              <span className="text-xs font-bold text-[#C2185B] tabular-nums shrink-0">03.</span>
+              <p className="text-[#5C4650]">
+                <strong className="font-semibold text-[#1F1419]">Instant member savings</strong> on
+                sarees, kurtis, suits &amp; festive wear.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#7A626D]">
+              <span>{t.offlineOnlyLabel}</span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">Issued {formatDate(coupon.issuedAt)}</span>
+              <span aria-hidden="true">·</span>
+              <span>Single-Use</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={onGoRegister}
+              className="min-h-[40px] px-4 rounded-xl bg-[#C2185B] hover:bg-[#A01149] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <span>Claim My Own Card</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
 
@@ -419,7 +649,11 @@ export function ScratchCardPage({ lang, cardCode, onGoRegister }: ScratchCardPag
                   <span className="font-display text-lg font-bold text-[#C2185B] block leading-tight">
                     PARI COLLECTION
                   </span>
-                  <span className="text-xs font-medium text-[#5C4650]">{t.scratchCardSubtitle}</span>
+                  <span className="text-xs font-medium text-[#5C4650]">
+                    {rotatingOffers
+                      ? `Big Sale Offer · Card ${rotatingIndex + 1} of ${ROTATING_BIG_SALE_OFFERS.length}`
+                      : t.scratchCardSubtitle}
+                  </span>
                 </div>
               </div>
               <span className="px-2.5 py-1 rounded-md bg-[#FFF9E6] border border-[#F0D78C] text-[11px] font-bold text-[#634400] whitespace-nowrap">
@@ -461,7 +695,9 @@ export function ScratchCardPage({ lang, cardCode, onGoRegister }: ScratchCardPag
                   <div className="grid grid-cols-2 gap-3 pt-2.5 text-xs">
                     <div>
                       <span className="text-[#7A626D] block">{t.minSpendLabel}</span>
-                      <strong className="text-[#1F1419] text-sm tabular-nums">₹{coupon.minSpend}</strong>
+                      <strong className="text-[#1F1419] text-sm tabular-nums">
+                        ₹{coupon.minSpend.toLocaleString('en-IN')}
+                      </strong>
                     </div>
                     <div>
                       <span className="text-[#7A626D] block">{t.validUntilLabel}</span>
@@ -469,7 +705,7 @@ export function ScratchCardPage({ lang, cardCode, onGoRegister }: ScratchCardPag
                     </div>
                   </div>
 
-                  <div className="mt-2.5 pt-2 border-t border-[#1F1419]/10 text-xs font-semibold">
+                  <div className="mt-2.5 pt-2 border-t border-[#1F1419]/10 text-xs font-semibold flex flex-wrap items-center justify-between gap-1">
                     {coupon.redeemed ? (
                       <span className="text-[#A11A2B]">
                         Already Redeemed · {coupon.redeemedBy || 'Store Counter'}
@@ -479,6 +715,9 @@ export function ScratchCardPage({ lang, cardCode, onGoRegister }: ScratchCardPag
                     ) : (
                       <span className="text-[#0F6E3D]">Ready to Redeem at Counter · Single-Use</span>
                     )}
+                    {coupon.maximumDiscount ? (
+                      <span className="text-[#7A626D] tabular-nums">Max ₹{coupon.maximumDiscount}</span>
+                    ) : null}
                   </div>
                 </div>
 
@@ -519,9 +758,52 @@ export function ScratchCardPage({ lang, cardCode, onGoRegister }: ScratchCardPag
                 />
               </div>
 
-              {!revealed && (
-                <div className="mt-2 flex items-center justify-between text-xs text-[#7A626D]">
+              {/* Always-Visible Unique Staff Verification QR Strip */}
+              <div className="mt-3.5 rounded-xl bg-[#FFFCFA] border border-[#F3CDDB] p-3 flex items-center gap-3">
+                <ScratchCardQrBadge
+                  qrValue={verificationQrValue}
+                  size="sm"
+                  label={`Enlarge QR code for ${coupon.code}`}
+                  onClick={() => setQrZoomOpen(true)}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-[#1F1419] leading-tight">
+                    Unique Verification QR
+                  </p>
+                  <p className="text-[11px] text-[#5C4650] mt-0.5 leading-snug">
+                    Scan from Admin, Super Admin or Cashier account to verify.
+                  </p>
+                  <p className="font-mono text-[11px] font-semibold text-[#C2185B] mt-1 tabular-nums truncate">
+                    {coupon.code}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadQr()}
+                  disabled={downloadingQr}
+                  className="min-h-[36px] px-2.5 rounded-lg bg-[#FFF9E6] border border-[#F0D78C] text-[11px] font-semibold text-[#634400] hover:bg-[#FDF0C8] inline-flex items-center gap-1 shrink-0 disabled:opacity-50 cursor-pointer"
+                  title="Download QR Code PNG"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">{downloadingQr ? 'Saving' : 'Save'}</span>
+                </button>
+              </div>
+
+              <div className="mt-2.5 flex items-center justify-between gap-2 text-xs text-[#7A626D]">
+                {rotatingOffers ? (
+                  <button
+                    type="button"
+                    onClick={handleNextRotatingCard}
+                    className="inline-flex items-center gap-1.5 font-semibold text-[#1F1419] hover:text-[#C2185B] py-1 transition-colors cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>{revealed ? 'Try Next Offer Card' : 'Switch Card'}</span>
+                  </button>
+                ) : (
                   <span>Valid at Pari Collection offline store only</span>
+                )}
+
+                {!revealed ? (
                   <button
                     type="button"
                     onClick={() => void triggerReveal()}
@@ -529,12 +811,63 @@ export function ScratchCardPage({ lang, cardCode, onGoRegister }: ScratchCardPag
                   >
                     {t.tapToRevealBtn}
                   </button>
-                </div>
-              )}
+                ) : rotatingOffers ? (
+                  <span className="tabular-nums">
+                    {ROTATING_BIG_SALE_OFFERS.length} rotating big-bill offers
+                  </span>
+                ) : null}
+              </div>
             </div>
           </div>
         </div>
       </div>
+
+      {qrZoomOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-[#1F1419]/60 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Scratch Card Verification QR Code"
+          onClick={() => setQrZoomOpen(false)}
+        >
+          <div
+            className="bg-white w-full max-w-sm rounded-2xl border border-[#F0D78C] shadow-xl p-5 space-y-4 text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-lg font-bold text-[#1F1419]">
+                Staff Verification QR
+              </h3>
+              <button
+                type="button"
+                onClick={() => setQrZoomOpen(false)}
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-[#5C4650] hover:bg-[#FCE4EC]/60 cursor-pointer"
+                aria-label="Close QR preview"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex justify-center">
+              <ScratchCardQrBadge qrValue={verificationQrValue} size="lg" />
+            </div>
+            <div>
+              <p className="font-mono text-sm font-bold text-[#C2185B] tabular-nums">{coupon.code}</p>
+              <p className="text-xs text-[#5C4650] mt-1">
+                Scan directly using Admin, Super Admin, or Cashier account to verify this card.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleDownloadQr()}
+              disabled={downloadingQr}
+              className="w-full min-h-[42px] rounded-xl bg-[#C2185B] hover:bg-[#A01149] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              <span>{downloadingQr ? 'Saving QR Pass...' : 'Download QR Code PNG'}</span>
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

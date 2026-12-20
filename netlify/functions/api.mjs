@@ -1308,12 +1308,17 @@ export async function handler(event) {
 
     if (route.startsWith('/public/card/') && method === 'GET') {
       const code = decodeURIComponent(route.replace('/public/card/', '')).trim().toUpperCase();
-      const [rows, settingsRows] = await Promise.all([
+      const [rows, settingsRows, scratchRows] = await Promise.all([
         sbRequest(`coupons?code=eq.${encodeURIComponent(code)}&limit=1`),
         sbRequestSafe('store_settings?id=eq.1&limit=1', []),
+        sbRequestSafe(`scratch_cards?scratch_card_code=eq.${encodeURIComponent(code)}&limit=1`, []),
       ]);
       if (!rows[0]) return jsonResponse(404, { error: 'Scratch card coupon not found.' });
-      return jsonResponse(200, { coupon: mapCoupon(rows[0]), settings: mapSettings(settingsRows[0]) });
+      const mappedCoupon = mapCoupon(rows[0]);
+      return jsonResponse(200, {
+        coupon: scratchRows[0]?.qr_token ? { ...mappedCoupon, qrToken: scratchRows[0].qr_token } : mappedCoupon,
+        settings: mapSettings(settingsRows[0]),
+      });
     }
 
     if (route.startsWith('/public/card/') && route.endsWith('/scratch') && method === 'POST') {
@@ -1931,13 +1936,104 @@ export async function handler(event) {
         method: 'POST',
         body: { p_code: codeOrToken },
       });
-      const custName = raw.customer?.name;
+      if (raw.status !== 'INVALID') {
+        const custName = raw.customer?.name;
+        return jsonResponse(200, {
+          status: raw.status,
+          message: raw.message,
+          card: raw.card ? mapScratchCard(raw.card, custName) : null,
+          customer: raw.customer || null,
+          redemption: raw.redemption ? mapRedemption(raw.redemption, custName) : null,
+        });
+      }
+
+      const normalized = codeOrToken.toUpperCase();
+      const couponRows = await sbRequestSafe(
+        `coupons?code=eq.${encodeURIComponent(normalized)}&limit=1`,
+        []
+      );
+      if (couponRows[0]) {
+        const cp = couponRows[0];
+        const today = new Date().toISOString().slice(0, 10);
+        const expired = cp.expiry_date < today;
+        const card = {
+          id: cp.code,
+          customerId: cp.customer_id,
+          customerName: cp.customer_name,
+          scratchCardCode: cp.code,
+          qrToken: cp.code,
+          rewardId: cp.reward_id,
+          rewardType: cp.discount_type || 'flat',
+          rewardValue: cp.short_label,
+          rewardTitle: cp.reward_title,
+          minPurchase: cp.min_spend,
+          maxDiscount: cp.maximum_discount || 0,
+          status: cp.redeemed ? 'Redeemed' : expired ? 'Expired' : cp.scratched ? 'Scratched' : 'Available',
+          issuedAt: cp.issued_at,
+          expiryDate: cp.expiry_date,
+          scratchedAt: cp.scratched_at,
+          redeemedAt: cp.redeemed_at,
+          redeemedBy: cp.redeemed_by,
+        };
+        const customer = { id: cp.customer_id, name: cp.customer_name, phone: cp.customer_phone || '******' };
+        if (cp.redeemed) {
+          return jsonResponse(200, { status: 'ALREADY_REDEEMED', message: 'ALREADY REDEEMED: This card was previously used.', card, customer, redemption: null });
+        }
+        if (expired) {
+          return jsonResponse(200, { status: 'EXPIRED', message: 'EXPIRED CARD: Redemption period has ended.', card, customer, redemption: null });
+        }
+        return jsonResponse(200, { status: 'VALID', message: 'VALID SCRATCH CARD', card, customer, redemption: null });
+      }
+
+      const ROTATING_OFFERS = {
+        'PARI-BIG1499': { rewardId: 'off50', shortLabel: '₹50 OFF', rewardTitle: 'Flat ₹50 Off on ₹1,499+ Festive Shopping', minSpend: 1499, discountType: 'flat', maxDiscount: 0 },
+        'PARI-BIG1999': { rewardId: 'off50', shortLabel: '₹75 OFF', rewardTitle: 'Flat ₹75 Off on ₹1,999+ Ethnic Collection', minSpend: 1999, discountType: 'flat', maxDiscount: 0 },
+        'PARI-BIG2499': { rewardId: 'off100', shortLabel: '₹100 OFF', rewardTitle: 'Flat ₹100 Off on ₹2,499+ Kurti & Suit Bill', minSpend: 2499, discountType: 'flat', maxDiscount: 0 },
+        'PARI-BIG2999': { rewardId: 'off100', shortLabel: '₹125 OFF', rewardTitle: 'Flat ₹125 Off on ₹2,999+ Boutique Shopping', minSpend: 2999, discountType: 'flat', maxDiscount: 0 },
+        'PARI-BIG3499': { rewardId: 'off150', shortLabel: '₹150 OFF', rewardTitle: 'Flat ₹150 Off on ₹3,499+ Saree & Festive Wear', minSpend: 3499, discountType: 'flat', maxDiscount: 0 },
+        'PARI-BIG3999': { rewardId: 'off150', shortLabel: '₹175 OFF', rewardTitle: 'Flat ₹175 Off on ₹3,999+ Celebration Bill', minSpend: 3999, discountType: 'flat', maxDiscount: 0 },
+        'PARI-BIG4999': { rewardId: 'off150', shortLabel: '₹200 OFF', rewardTitle: 'Flat ₹200 Off on ₹4,999+ Bridal & Silk Bill', minSpend: 4999, discountType: 'flat', maxDiscount: 0 },
+        'PARI-BIG5999': { rewardId: 'pct5', shortLabel: '3% OFF', rewardTitle: '3% Extra Off on ₹5,999+ Grand Saree Shopping', minSpend: 5999, discountType: 'percent', maxDiscount: 250 },
+        'PARI-BIG6999': { rewardId: 'off150', shortLabel: '₹250 OFF', rewardTitle: 'Flat ₹250 Off on ₹6,999+ Family Shopping Bill', minSpend: 6999, discountType: 'flat', maxDiscount: 0 },
+        'PARI-BIG9999': { rewardId: 'pct5', shortLabel: '5% OFF', rewardTitle: '5% Extra Off on ₹9,999+ Royal Wedding Bill', minSpend: 9999, discountType: 'percent', maxDiscount: 500 },
+      };
+      const promo = ROTATING_OFFERS[normalized];
+      if (promo) {
+        const today = new Date().toISOString().slice(0, 10);
+        const expiry = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+        return jsonResponse(200, {
+          status: 'VALID',
+          message: 'VALID STORE OFFER QR (Big-Sale Promo — Verify min. bill before applying)',
+          card: {
+            id: normalized,
+            customerId: 'OFFER-POOL',
+            customerName: 'Pari Collection Shopper',
+            scratchCardCode: normalized,
+            qrToken: normalized,
+            rewardId: promo.rewardId,
+            rewardType: promo.discountType,
+            rewardValue: promo.shortLabel,
+            rewardTitle: promo.rewardTitle,
+            minPurchase: promo.minSpend,
+            maxDiscount: promo.maxDiscount,
+            status: 'Scratched',
+            issuedAt: today,
+            expiryDate: expiry,
+            scratchedAt: new Date().toISOString(),
+            redeemedAt: null,
+            campaignId: 'BIG-SALE-ROTATING-10',
+          },
+          customer: { id: 'OFFER-POOL', name: 'All Store Shoppers', phone: 'Promo Offer' },
+          redemption: null,
+        });
+      }
+
       return jsonResponse(200, {
         status: raw.status,
         message: raw.message,
-        card: raw.card ? mapScratchCard(raw.card, custName) : null,
-        customer: raw.customer || null,
-        redemption: raw.redemption ? mapRedemption(raw.redemption, custName) : null,
+        card: null,
+        customer: null,
+        redemption: null,
       });
     }
 

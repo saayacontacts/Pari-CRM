@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Crown, Gift, MessageCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getCopy } from '../i18n.ts';
@@ -7,7 +6,6 @@ import type { Language, PublicConfig } from '../types.ts';
 import primeProgramHeroImg from '../assets/images/prime_program_hero_pari_1797706385733.jpg';
 import primeMemberCollectionImg from '../assets/images/prime_member_collection_1797705084004.jpg';
 import primeScratchEnvelopeImg from '../assets/images/prime_scratch_envelope_1797705070183.jpg';
-import { GuestScratchModal } from './GuestScratchModal.tsx';
 import { MysteryRewardsSection } from './MysteryRewardsSection.tsx';
 import { PageMeta } from './PageMeta.tsx';
 
@@ -18,7 +16,6 @@ interface HomePageProps {
 
 export function HomePage({ config, lang }: HomePageProps) {
   const t = getCopy(lang);
-  const [guestScratchOpen, setGuestScratchOpen] = useState(false);
   const whatsAppGroupUrl = 'https://chat.whatsapp.com/K1eqnserjr54kb6Fnlq6Jc';
 
   return (
@@ -178,10 +175,9 @@ export function HomePage({ config, lang }: HomePageProps) {
                 </div>
               </Link>
 
-              <button
-                type="button"
-                onClick={() => setGuestScratchOpen(true)}
-                className="group relative rounded-xl overflow-hidden border border-[#F0D78C] bg-[#1F1419] aspect-[4/3] block text-left cursor-pointer"
+              <Link
+                to={ROUTES.OFFERS}
+                className="group relative rounded-xl overflow-hidden border border-[#F0D78C] bg-[#1F1419] aspect-[4/3] block"
               >
                 <img
                   src={primeScratchEnvelopeImg}
@@ -206,7 +202,7 @@ export function HomePage({ config, lang }: HomePageProps) {
                       : 'Save up to ₹150 OFF or win store gifts.'}
                   </p>
                 </div>
-              </button>
+              </Link>
             </div>
           </div>
         </div>
@@ -252,13 +248,6 @@ export function HomePage({ config, lang }: HomePageProps) {
           </div>
         </div>
       </section>
-
-      <GuestScratchModal
-        open={guestScratchOpen}
-        onClose={() => setGuestScratchOpen(false)}
-        config={config}
-        lang={lang}
-      />
     </div>
   );
 }

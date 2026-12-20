@@ -38,13 +38,16 @@ import type {
   CustomerSegment,
   FooterStyle,
   RewardId,
+  ScratchCard,
   ScratchCardStatus,
   ScratchVerifyResult,
   StaffRole,
 } from '../../types.ts';
+import { downloadScratchCardQrPng } from '../../utils/scratchQrExport.ts';
 import { BrandLogo } from '../BrandLogo.tsx';
 import { Breadcrumbs } from '../Breadcrumbs.tsx';
 import { PageMeta } from '../PageMeta.tsx';
+import { ScratchCardQrBadge } from '../ScratchCardQrBadge.tsx';
 import { QrCounterStudio } from './QrCounterStudio.tsx';
 import { WhatsAppStudio } from './WhatsAppStudio.tsx';
 
@@ -277,6 +280,7 @@ export function AdminWorkspace({ section, actor, role, onLogout }: AdminWorkspac
   const [loadError, setLoadError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [qrPreviewCard, setQrPreviewCard] = useState<ScratchCard | null>(null);
 
   const meta = SECTION_META[section];
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => ({
@@ -1577,12 +1581,20 @@ export function AdminWorkspace({ section, actor, role, onLogout }: AdminWorkspac
                             (data.scratchCards || [])
                               .filter((s) => s.customerId === inspectedCustomer.id)
                               .map((sc) => (
-                                <div key={sc.id} className="p-3 rounded-xl border border-[#1F1419]/10 text-xs flex justify-between">
-                                  <div>
-                                    <p className="font-mono font-bold text-[#C2185B]">{sc.scratchCardCode}</p>
-                                    <p>{sc.rewardTitle}</p>
+                                <div key={sc.id} className="p-3 rounded-xl border border-[#1F1419]/10 text-xs flex items-center gap-3 justify-between">
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <ScratchCardQrBadge
+                                      qrValue={sc.qrToken || sc.scratchCardCode}
+                                      size="xs"
+                                      label={`View QR for ${sc.scratchCardCode}`}
+                                      onClick={() => setQrPreviewCard(sc)}
+                                    />
+                                    <div className="min-w-0">
+                                      <p className="font-mono font-bold text-[#C2185B]">{sc.scratchCardCode}</p>
+                                      <p className="truncate">{sc.rewardTitle}</p>
+                                    </div>
                                   </div>
-                                  <span className="font-semibold">{sc.status}</span>
+                                  <span className="font-semibold shrink-0">{sc.status}</span>
                                 </div>
                               ))
                           )}
@@ -2123,6 +2135,7 @@ export function AdminWorkspace({ section, actor, role, onLogout }: AdminWorkspac
                     <table className="w-full text-xs border-collapse">
                       <thead>
                         <tr className="border-b border-[#1F1419]/10 text-left text-[#7A626D]">
+                          <th className="py-2.5 px-3">QR Code</th>
                           <th className="py-2.5 px-3">Card Code</th>
                           <th className="py-2.5 px-3">Customer</th>
                           <th className="py-2.5 px-3">Reward</th>
@@ -2133,6 +2146,14 @@ export function AdminWorkspace({ section, actor, role, onLogout }: AdminWorkspac
                       <tbody className="divide-y divide-[#1F1419]/8">
                         {filteredScratchCards.map((sc) => (
                           <tr key={sc.id}>
+                            <td className="py-2 px-3">
+                              <ScratchCardQrBadge
+                                qrValue={sc.qrToken || sc.scratchCardCode}
+                                size="xs"
+                                label={`View QR for ${sc.scratchCardCode}`}
+                                onClick={() => setQrPreviewCard(sc)}
+                              />
+                            </td>
                             <td className="py-2.5 px-3 font-mono font-bold text-[#C2185B]">{sc.scratchCardCode}</td>
                             <td className="py-2.5 px-3">
                               <Link to={adminCustomerDetailsPath(sc.customerId)} className="hover:underline font-semibold">
@@ -2142,12 +2163,21 @@ export function AdminWorkspace({ section, actor, role, onLogout }: AdminWorkspac
                             <td className="py-2.5 px-3">{sc.rewardValue}</td>
                             <td className="py-2.5 px-3 font-semibold">{sc.status}</td>
                             <td className="py-2.5 px-3">
-                              <Link
-                                to={`/verify-card/${encodeURIComponent(sc.qrToken)}`}
-                                className="px-2.5 py-1 rounded bg-[#FFF3F7] text-[#C2185B] font-semibold"
-                              >
-                                Verify QR
-                              </Link>
+                              <div className="flex items-center gap-2">
+                                <Link
+                                  to={`/verify-card/${encodeURIComponent(sc.qrToken || sc.scratchCardCode)}`}
+                                  className="px-2.5 py-1 rounded bg-[#FFF3F7] text-[#C2185B] font-semibold whitespace-nowrap"
+                                >
+                                  Verify QR
+                                </Link>
+                                <button
+                                  type="button"
+                                  onClick={() => setQrPreviewCard(sc)}
+                                  className="px-2.5 py-1 rounded border border-[#1F1419]/15 text-[#1F1419] hover:border-[#C2185B] font-semibold whitespace-nowrap cursor-pointer"
+                                >
+                                  View QR
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))}
@@ -3168,6 +3198,67 @@ export function AdminWorkspace({ section, actor, role, onLogout }: AdminWorkspac
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Enlarged Scratch Card QR Modal */}
+      {qrPreviewCard && (
+        <div
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Scratch Card QR Code"
+          onClick={() => setQrPreviewCard(null)}
+        >
+          <div
+            className="w-full max-w-sm bg-white rounded-2xl border border-[#F0D78C] p-6 shadow-xl space-y-4 text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#1F1419]">Unique Verification QR</h3>
+              <button
+                type="button"
+                onClick={() => setQrPreviewCard(null)}
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-[#5C4650] hover:bg-[#FCE4EC]/60 cursor-pointer"
+                aria-label="Close QR modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex justify-center">
+              <ScratchCardQrBadge qrValue={qrPreviewCard.qrToken || qrPreviewCard.scratchCardCode} size="lg" />
+            </div>
+            <div className="space-y-1">
+              <p className="font-mono text-sm font-bold text-[#C2185B] tabular-nums">
+                {qrPreviewCard.scratchCardCode}
+              </p>
+              <p className="text-xs font-semibold text-[#1F1419]">{qrPreviewCard.rewardValue}</p>
+              <p className="text-xs text-[#5C4650]">
+                {qrPreviewCard.customerName || qrPreviewCard.customerId} · {qrPreviewCard.status}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <Link
+                to={`/verify-card/${encodeURIComponent(qrPreviewCard.qrToken || qrPreviewCard.scratchCardCode)}`}
+                onClick={() => setQrPreviewCard(null)}
+                className="min-h-[40px] px-3 rounded-xl bg-[#C2185B] hover:bg-[#A01149] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Verify Now</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  void downloadScratchCardQrPng(qrPreviewCard, data?.settings?.shopName || 'Pari Collection').catch(() =>
+                    notify('Unable to download QR image.')
+                  );
+                }}
+                className="min-h-[40px] px-3 rounded-xl bg-[#FFF9E6] border border-[#F0D78C] text-[#634400] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Download QR</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

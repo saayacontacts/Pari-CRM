@@ -40,6 +40,7 @@ import { downloadScratchCardQrPng } from '../../utils/scratchQrExport.ts';
 import { BrandLogo, PARI_LOGO_SRC } from '../BrandLogo.tsx';
 import { Breadcrumbs } from '../Breadcrumbs.tsx';
 import { PageMeta } from '../PageMeta.tsx';
+import { ScratchCardQrBadge } from '../ScratchCardQrBadge.tsx';
 import { ScratchCardModal } from './ScratchCardModal.tsx';
 
 export type PortalTab =
@@ -944,8 +945,8 @@ export function CustomerPortal({ initialProfile, activeTab, onLogout }: Customer
                             : 'border-[#1F1419]/10 bg-white'
                         }`}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
                             <span
                               className={`inline-block px-2.5 py-0.5 text-[11px] font-bold uppercase rounded-md border ${scratchBadgeClass(
                                 sc.status
@@ -956,8 +957,23 @@ export function CustomerPortal({ initialProfile, activeTab, onLogout }: Customer
                             <p className="font-mono text-xs text-[#7A626D] mt-2 tabular-nums">
                               Code: {sc.scratchCardCode}
                             </p>
+                            <p className="text-[11px] text-[#5C4650] mt-0.5">
+                              Unique Verification QR
+                            </p>
                           </div>
-                          <Gift className={`w-6 h-6 ${lockedSecret ? 'text-[#B45309]' : 'text-[#C2185B]'}`} />
+                          {sc.qrToken ? (
+                            <ScratchCardQrBadge
+                              qrValue={sc.qrToken}
+                              size="sm"
+                              label={`Enlarge QR code for ${sc.scratchCardCode}`}
+                              onClick={() => {
+                                setActiveScratchModalView('qr');
+                                setActiveScratchCard(sc);
+                              }}
+                            />
+                          ) : (
+                            <Gift className={`w-6 h-6 ${lockedSecret ? 'text-[#B45309]' : 'text-[#C2185B]'}`} />
+                          )}
                         </div>
 
                         {lockedSecret ? (

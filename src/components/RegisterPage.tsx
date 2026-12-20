@@ -186,7 +186,7 @@ export function RegisterPage({ lang, onRegistered, onGoLogin, onGoRegister, hide
       <div className="max-w-6xl mx-auto px-4 md:px-7">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
           {/* Left Editorial Store Info */}
-          <div className="lg:col-span-5 p-6 md:p-8 flex flex-col justify-between bg-[#FFF3F7] border border-[#F3CDDB] rounded-2xl">
+          <div className="lg:col-span-5 p-6 md:p-8 hidden md:flex flex-col justify-between bg-[#FFF3F7] border border-[#F3CDDB] rounded-2xl">
             <div>
               <p className="text-xs font-semibold text-[#C2185B] mb-2">
                 Pari Collection · {t.offlineOnlyLabel}
@@ -216,7 +216,7 @@ export function RegisterPage({ lang, onRegistered, onGoLogin, onGoRegister, hide
               <img
                 src={scratchPromoImg}
                 alt="Pari Collection store gift envelope"
-                className="w-full h-full object-cover"
+                className="hidden md:block w-full h-full object-cover"
                 referrerPolicy="no-referrer"
               />
             </div>
@@ -240,7 +240,7 @@ export function RegisterPage({ lang, onRegistered, onGoLogin, onGoRegister, hide
                 <button
                   type="button"
                   onClick={onGoLogin}
-                  className="min-h-[40px] px-4 py-2 rounded-lg border border-[#C2185B]/30 bg-[#FFF3F7] text-[#C2185B] hover:bg-[#FCE4EC] text-sm font-semibold transition-colors inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
+                  className="min-h-[40px] px-4 py-2 rounded-lg border border-[#C2185B]/30 bg-[#FFF3F7] text-[#C2185B] hover:bg-[#FCE4EC] text-sm font-semibold transition-colors hidden md:inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
                 >
                   <LogIn className="w-4 h-4" />
                   <span>{lang === 'hi' ? 'सदस्य लॉगिन' : 'Member Login'}</span>

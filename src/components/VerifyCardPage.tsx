@@ -209,7 +209,7 @@ export function VerifyCardPage({
                     className="min-h-[48px] px-5 rounded-xl border border-[#1F1419]/20 bg-[#FDF9FA] hover:border-[#C2185B] text-[#1F1419] text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <ShieldCheck className="w-4 h-4 text-[#C2185B]" />
-                    <span>Cashier / Staff Verification Sign In</span>
+                    <span>Admin / Super Admin / Cashier Sign In</span>
                   </button>
                 </div>
               </div>

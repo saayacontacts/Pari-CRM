@@ -62,7 +62,7 @@ export function ScratchCardModal({
 
   useEffect(() => {
     let cancelled = false;
-    if (!isRevealed || !revealedCard.qrToken) {
+    if (!revealedCard.qrToken) {
       setQrUrl('');
       return;
     }
@@ -76,7 +76,7 @@ export function ScratchCardModal({
     return () => {
       cancelled = true;
     };
-  }, [isRevealed, revealedCard.qrToken]);
+  }, [revealedCard.qrToken]);
 
   useEffect(() => {
     if (isRevealed) return;
@@ -284,20 +284,20 @@ export function ScratchCardModal({
             </div>
           )}
 
-          {isRevealed && showQrPanel && qrUrl && (
+          {qrUrl && (!isRevealed || showQrPanel) && (
             <div className="rounded-2xl border border-[#F3CDDB] bg-[#FFFDF8] p-4 flex flex-col items-center text-center space-y-2">
               <div className="p-2.5 bg-white rounded-xl border border-[#1F1419]/10">
                 <img
                   src={qrUrl}
                   alt={`QR Code for ${revealedCard.scratchCardCode}`}
-                  className="w-44 h-44 object-contain"
+                  className={isRevealed ? 'w-44 h-44 object-contain' : 'w-28 h-28 object-contain'}
                 />
               </div>
               <p className="text-xs font-semibold text-[#1F1419]">
-                Cashier Verification QR · Single-Use In-Store
+                Unique Verification QR · Single-Use In-Store
               </p>
               <p className="text-[11px] text-[#7A626D]">
-                Ask our store cashier to scan this QR code at billing.
+                Scan directly from Admin, Super Admin, or Cashier account to verify.
               </p>
             </div>
           )}

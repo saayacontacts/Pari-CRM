@@ -32,6 +32,7 @@ import type {
   StoreSettings,
 } from '../../types.ts';
 import { BrandLogo } from '../BrandLogo.tsx';
+import { ScratchCardQrBadge } from '../ScratchCardQrBadge.tsx';
 import { QrCounterStudio } from './QrCounterStudio.tsx';
 import { WhatsAppStudio } from './WhatsAppStudio.tsx';
 
@@ -1465,6 +1466,7 @@ export function AdminDashboard({ actor, role, onLogout, onOpenScratchCard, onOpe
                   <table className="w-full text-sm border-collapse">
                     <thead>
                       <tr className="border-b border-[#1F1419]/10 text-left text-xs text-[#7A626D]">
+                        <th className="py-2 px-3">QR</th>
                         <th className="py-2 px-3">Scratch Card ID</th>
                         <th className="py-2 px-3">Customer ID</th>
                         <th className="py-2 px-3">Reward</th>
@@ -1477,6 +1479,18 @@ export function AdminDashboard({ actor, role, onLogout, onOpenScratchCard, onOpe
                     <tbody className="divide-y divide-[#1F1419]/8">
                       {filteredScratchCards.slice(0, 50).map((sc) => (
                         <tr key={sc.id}>
+                          <td className="py-2 px-3">
+                            <ScratchCardQrBadge
+                              qrValue={sc.qrToken || sc.scratchCardCode}
+                              size="xs"
+                              label={`Verify QR for ${sc.scratchCardCode}`}
+                              onClick={() => {
+                                setScVerifyCode(sc.qrToken || sc.scratchCardCode);
+                                setTab('verify');
+                                void runVerifyScratchCode(sc.qrToken || sc.scratchCardCode);
+                              }}
+                            />
+                          </td>
                           <td className="py-2.5 px-3 font-mono text-xs font-bold text-[#C2185B] tabular-nums">
                             {sc.scratchCardCode}
                           </td>
@@ -1496,9 +1510,9 @@ export function AdminDashboard({ actor, role, onLogout, onOpenScratchCard, onOpe
                             <button
                               type="button"
                               onClick={() => {
-                                setScVerifyCode(sc.scratchCardCode);
+                                setScVerifyCode(sc.qrToken || sc.scratchCardCode);
                                 setTab('verify');
-                                void runVerifyScratchCode(sc.scratchCardCode);
+                                void runVerifyScratchCode(sc.qrToken || sc.scratchCardCode);
                               }}
                               className="px-2.5 py-1 rounded bg-[#1F1419] text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
                             >
